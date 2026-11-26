@@ -1,17 +1,19 @@
-CREATE TABLE IF NOT EXISTS players (
-    discord_id VARCHAR(255),
+CREATE TABLE IF NOT EXISTS Players (
+    player_id VARCHAR(255),
     points BIGINT,
-    PRIMARY_KEY(discord_id)
-)
+    PRIMARY KEY(player_id)
+);
 
-CREATE TABLE IF NOT EXISTS puzzles (
+CREATE TABLE IF NOT EXISTS Puzzles (
     puzzle_id SERIAL NOT NULL UNIQUE,
     img_url VARCHAR(255) NOT NULL,
-    PRIMARY_KEY(puzzle_id)
-)
+    PRIMARY KEY(puzzle_id)
+);
 
-CREATE TABLE IF NOT EXISTS submissions (
-    puzzle_id VARCHAR(255) NOT NULL REFERENCES puzzles ON DELETE CASCADE,    
-    player VARCHAR(255) NOT NULL REFERENCES players ON DELETE CASCADE,
-    submission_time timestamptz NOT NULL
-)
+CREATE TABLE IF NOT EXISTS Submissions (
+    player_id VARCHAR(255),
+    puzzle_id SERIAL NOT NULL UNIQUE,
+    submission_time timestamptz NOT NULL,
+    FOREIGN KEY (player_id) REFERENCES Players(player_id),
+    FOREIGN KEY (puzzle_id) REFERENCES Puzzles(puzzle_id)
+);

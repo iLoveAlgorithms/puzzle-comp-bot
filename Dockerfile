@@ -12,7 +12,5 @@ RUN pip install -r requirements.txt
 # Copy rest of app 
 COPY . /app
 
-#
-
 # Run the bot
 CMD python main.py

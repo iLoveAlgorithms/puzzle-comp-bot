@@ -6,12 +6,15 @@ services:
     depends_on:
       - db
   db:
-    container_name: "compdb"
+    container_name: 'db'
     image: postgres:18
     volumes:
-      - ./postgres_data:/var/lib/postgresql/
+      - ./postgres_data:/var/lib/postgresql
       - ./src/db/schema.sql:/docker-entrypoint-initdb.d/schema.sql
     environment:
       POSTGRES_USER: user
       POSTGRES_PASSWORD: password
-      POSTGRES_DB: compdb
+      POSTGRES_DB: db
+
+volumes:
+  postgres_data:
