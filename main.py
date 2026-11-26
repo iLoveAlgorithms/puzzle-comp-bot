@@ -1,12 +1,25 @@
+from glob import glob
+
 import nextcord
 from nextcord.ext import commands
 from src.config import config
 
+PREFIX = '!'
+
 intents = nextcord.Intents.all()
-bot = commands.Bot(command_prefix='!', intents=intents)
+bot = commands.Bot(command_prefix=PREFIX, intents=intents)
+
+def load_cogs():
+    cogs = [path.split("/")[-1][:-3] for path in glob("./src/cogs/*.py")]
+    for cog in cogs:
+        bot.load_extension(f"src.cogs.{cog}")
+        print(f"Loaded {cog}")
+
+    print(f"Loaded all cogs")
 
 @bot.event
 async def on_ready():
+    load_cogs()
     print("Bot is ready")
 
 @bot.slash_command()
