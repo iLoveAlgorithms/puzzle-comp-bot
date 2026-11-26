@@ -1,0 +1,19 @@
+services:
+  app:
+    build: .
+    env_file:
+      - .env
+
+  db:
+    container_name: "compdb"
+    image: postgres:18
+    volumes:
+      - ./postgres_data:/var/lib/postgresql/
+      - ./src/db/schema.sql:/docker-entrypoint-initdb.d/schema.sql
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: compdb
+
+volumes:
+  postgres_data:
