@@ -8,6 +8,8 @@ services:
   db:
     container_name: 'db'
     image: postgres:18
+    ports: 
+      - '127.0.0.1:5432:5432'
     volumes:
       - ./postgres_data:/var/lib/postgresql
       - ./src/db/schema.sql:/docker-entrypoint-initdb.d/schema.sql

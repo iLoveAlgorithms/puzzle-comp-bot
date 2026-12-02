@@ -15,7 +15,6 @@ class Bot(commands.Bot):
         super().__init__(command_prefix=PREFIX, intents=intents)
         self.session = None
         self.load_cogs()
-
         self.db = Database()
 
     def load_cogs(self):
@@ -28,6 +27,7 @@ class Bot(commands.Bot):
 
     async def on_ready(self):
         await self.db.open()
+        print("Connection with db opened!")
 
 
     async def close(self):
