@@ -7,7 +7,6 @@ from src.db.database import Database
 from src.config import config
 
 PREFIX = '!'
-
 intents = nextcord.Intents.all()
 
 class Bot(commands.Bot):
