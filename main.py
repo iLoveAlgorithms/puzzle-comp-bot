@@ -2,45 +2,37 @@ from glob import glob
 
 import nextcord
 from nextcord.ext import commands
+
+from src.db.database import Database
 from src.config import config
 
 PREFIX = '!'
-
 intents = nextcord.Intents.all()
-bot = commands.Bot(command_prefix=PREFIX, intents=intents)
 
-def load_cogs():
-    cogs = [path.split("/")[-1][:-3] for path in glob("./src/cogs/*.py")]
-    for cog in cogs:
-        bot.load_extension(f"src.cogs.{cog}")
-        print(f"Loaded {cog}")
+class Bot(commands.Bot):
+    def __init__(self):
+        super().__init__(command_prefix=PREFIX, intents=intents)
+        self.session = None
+        self.load_cogs()
+        self.db = Database()
 
-    print(f"Loaded all cogs")
+    def load_cogs(self):
+        cogs = [path.split("/")[-1][:-3] for path in glob("./src/cogs/*.py")]
+        for cog in cogs:
+            self.load_extension(f"src.cogs.{cog}")
+            print(f"Loaded {cog}")
 
-@bot.event
-async def on_ready():
-    load_cogs()
-    print("Bot is ready")
+        print(f"Loaded all cogs")
 
-@bot.slash_command()
-async def idk(interaction):
-    await interaction.send("fa")
+    async def on_ready(self):
+        await self.db.open()
+        print("Connection with db opened!")
 
-@bot.command()
-async def bar(interaction):
-    await interaction.send("foo")
 
-@bot.slash_command()
-async def hello(interaction):
-    await interaction.send("hi")
+    async def close(self):
+        await self.db.close()
+        await super().close()
 
-@bot.event
-async def on_message(message):
-    if message.author == bot.user:
-        return
-    if "foo" in message.content:
-        await message.channel.send("BAR")
-
-    await bot.process_commands(message)
-
+    
+bot = Bot()
 bot.run(config["DISCORD_TOKEN"])
