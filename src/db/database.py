@@ -20,12 +20,12 @@ class Database:
     async def record(self, query, *values):
         async with self.pool.connection() as conn:
             cur = await conn.execute(query, values)
-            return cur.fetchone()
+            return await cur.fetchone()
 
     async def records(self, query, *values):
         async with self.pool.connection() as conn:
             cur = await conn.execute(query, values)
-            return cur.fetchall()
+            return await cur.fetchall()
 
     async def field(self, query, *values):
         row = await self.record(query, *values)
@@ -42,4 +42,4 @@ class Database:
     async def multiexec(self, query, valueset):
         async with self.pool.connection() as conn:
             async with conn.cursor() as cur:
-                await cur.execute_many(query, valueset)
+                await cur.executemany(query, valueset)
