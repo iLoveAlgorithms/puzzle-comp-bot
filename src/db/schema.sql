@@ -6,7 +6,10 @@ CREATE TABLE IF NOT EXISTS Players (
 
 CREATE TABLE IF NOT EXISTS Puzzles (
     puzzle_id VARCHAR(255) NOT NULL UNIQUE,
-    img_url VARCHAR(255) NOT NULL,
+    image_url VARCHAR(255) NOT NULL,
+    answer VARCHAR(255) NOT NULL,
+    author VARCHAR(255) NOT NULL,
+    link VARCHAR(255),
     PRIMARY KEY(puzzle_id)
 );
 
