@@ -11,6 +11,12 @@ from src.interactors.admin import get_comp, set_comp, clear_comp
 TZ = ZoneInfo("Australia/Sydney")
 DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 COMP_CHANNEL_ID = config["COMP_CHANNEL_ID"]
+# TODO: MOVE TO DB FOR PERSISTENCE
+RELEASE_SCHEDULE = {
+    "Monday": ["logic", "rebus"],
+    "Wednesday": ["cryptic"],
+    "Friday": ["minipuzz"],
+}
 
 class ConfirmView(nextcord.ui.View):
     def __init__(self, interaction: nextcord.Interaction, timeout: float = 120):
@@ -48,12 +54,6 @@ class Admin(Cog):
         self.bot = bot
 
         self.datetime_format = "%d/%m/%Y %H:%M"
-        self.day_puzzle_releases = {
-            "Monday": ["logic", "rebus"],
-            "Wednesday": ["cryptic"],
-            "Friday": ["minipuzz"],
-        }
-        # self.reminders = True
 
     @Cog.listener()
     async def on_ready(self):
@@ -124,6 +124,7 @@ class Admin(Cog):
 
         end = start + timedelta(weeks=weeks)
         channel_id = channel.id if hasattr(channel, "id") else int(channel)
+        name = f"{now.year} {name}"
 
         embed = nextcord.Embed(
             title=f"Confirm start of {name} comp?",
@@ -150,9 +151,10 @@ class Admin(Cog):
             )
             return
 
+        # TODO: MOVE schedule logic to db to keep persistence
         if not await set_comp(self.bot.db, name, channel_id, start, end, release):
             await interaction.edit_original_message(
-                content="Another comp has started!",
+                content="Another comp has already started!",
                 embed=None,
                 view=None,
             )
@@ -161,15 +163,15 @@ class Admin(Cog):
         # Setup tasks loop
 
         schedule = (
-            f"{len(self.day_puzzle_releases)} puzzles will be released per week:\n" +
+            f"{len(RELEASE_SCHEDULE)} puzzles will be released per week:\n" +
             f"\n".join(f"**{day}:** {' or '.join(puzzles)}"
-                for day, puzzles in self.day_puzzle_releases.items()
+                for day, puzzles in RELEASE_SCHEDULE.items()
             )
         )
 
         embed.title = f"✅ The {name} WOPC is setup!"
         embed.add_field(name="📅 Current schedule", value=schedule, inline=False)
-        embed.add_field(name="🔔 Reminders", value="Reminders sent the day before release", inline=False)
+        embed.add_field(name="🔔 Reminders", value="Reminders are sent the day before release", inline=False)
         embed.set_footer(text=f"You can edit this by using /command blah blah")
         await interaction.edit_original_message(embed=embed, view=None)
 
@@ -187,6 +189,31 @@ class Admin(Cog):
         # self.schedule_reminder(None)
         await interaction.send("Comp ended.")
 
+    # ---------- comp details ----------
+    @nextcord.slash_command(name="comp_details", description="Get comp details")
+    # @commands.has_role(EXEC_ID)
+    async def comp_details(self, interaction: nextcord.Interaction):
+        comp = await get_comp(self.bot.db)
+        if comp is None:
+            await interaction.send("No comp running right now!", ephemeral=True)
+            return
+
+        if comp.alert is None:
+            alert_text = "Off"
+        else:
+            hours = int(comp.alert.total_seconds() // 3600)
+            alert_text = f"{hours}h before each release"
+
+        embed = nextcord.Embed(
+            title=f"🏆 {comp.name} WOPC",
+            color=nextcord.Color.random(),
+        )
+        embed.add_field(name="🟢 Starts", value=comp.start_date.strftime("%d/%m/%Y"), inline=True)
+        embed.add_field(name="🔴 Ends", value=comp.end_date.strftime("%d/%m/%Y"), inline=True)
+        embed.add_field(name="📢 Channel", value=f"<#{comp.channel_id}>", inline=True)
+        embed.add_field(name="🕔 Release time", value=comp.release_time.strftime("%H:%M"), inline=True)
+        embed.add_field(name="🔔 Alert", value=alert_text, inline=True)
+        await interaction.send(embed=embed)
 
     # @nextcord.slash_command(name="add_puzzle", description="Add puzzle to comp")
     # # @commands.has_role(EXEC_ID)
