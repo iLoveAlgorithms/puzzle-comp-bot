@@ -104,7 +104,7 @@ class Admin(Cog):
         name = f"{start.year}_{name.replace(' ', '_')}"
 
         embed = nextcord.Embed(
-            title=f"Start {name} comp?",
+            title=f"Start comp {name}?",
             color=nextcord.Color.random(),
         )
         embed.add_field(name="👀 Start date", value=start.strftime("%d/%m/%Y"), inline=True)
@@ -133,7 +133,6 @@ class Admin(Cog):
             )
             return
 
-        channel = WOPC_CHANNEL_ID.id if hasattr(WOPC_CHANNEL_ID, "id") else 0
         save_comp(replace(comp, name=name, start_date=start))
 
         # Setup tasks loop
@@ -233,7 +232,7 @@ class Admin(Cog):
         ),
     ):
 
-        comp = load_comp(comp)
+        comp = load_comp()
         if not comp.active:
             await interaction.send("No comp running! Start a comp to add puzzles", ephemeral=True)
             return
