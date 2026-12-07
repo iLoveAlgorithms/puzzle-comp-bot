@@ -6,27 +6,29 @@ from nextcord.ext import tasks
 from nextcord.ext.commands import Cog
 
 from src.config import config
-from src.interactors.admin import get_comp, set_comp, clear_comp
+from src.interactors.comp import get_comp, set_comp, clear_comp
 
 TZ = ZoneInfo("Australia/Sydney")
 DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 COMP_CHANNEL_ID = config["COMP_CHANNEL_ID"]
 # TODO: MOVE TO DB FOR PERSISTENCE
 RELEASE_SCHEDULE = {
-    "Monday": ["logic", "rebus"],
-    "Wednesday": ["cryptic"],
-    "Friday": ["minipuzz"],
+    "Monday": ["Logic", "Rebus"],
+    "Wednesday": ["Cryptic"],
+    "Friday": ["Minipuzz"],
 }
+# TODO: MAKE THIS WAY NICER
+PUZZLE_TYPES = [p for puzzles in RELEASE_SCHEDULE.values() for p in puzzles]
 
 class ConfirmView(nextcord.ui.View):
     def __init__(self, interaction: nextcord.Interaction, timeout: float = 120):
         super().__init__(timeout=timeout)
-        self.original = interaction
+        self.interaction = interaction
         self.value: bool | None = None
     
-    async def interaction_check(self, interaction: nextcord.Interaction) -> bool:
-        if interaction.user.id != self.original.user.id:
-            await interaction.send("Only user who ran can respond", ephemeral=True)
+    async def interaction_check(self, presser: nextcord.Interaction) -> bool:
+        if presser.user.id != self.interaction.user.id:
+            await presser.send("Only user who ran can respond", ephemeral=True)
             return False
         return True
 
@@ -43,7 +45,7 @@ class ConfirmView(nextcord.ui.View):
         self.stop()
 
     async def on_timeout(self):
-        await self.original.edit_original_message(
+        await self.interaction.edit_original_message(
             content="Command timed out! No action performaed",
             embed=None,
             view=None,
@@ -107,6 +109,7 @@ class Admin(Cog):
         if await get_comp(self.bot.db):
             await interaction.send("Only 1 comp can run at a time!", ephemeral=True)
             return
+
         now = datetime.now(TZ).date()
         try:
             start = datetime.strptime(f"{start_date}/{now.year}", "%d/%m/%Y").date()
@@ -214,17 +217,6 @@ class Admin(Cog):
         embed.add_field(name="🕔 Release time", value=comp.release_time.strftime("%H:%M"), inline=True)
         embed.add_field(name="🔔 Alert", value=alert_text, inline=True)
         await interaction.send(embed=embed)
-
-    # @nextcord.slash_command(name="add_puzzle", description="Add puzzle to comp")
-    # # @commands.has_role(EXEC_ID)
-    # async def add_puzzle(
-    #     self,
-    #     interaction: nextcord.Interaction,
-    #     name: str,
-    # ):
-    #     print("Exec wants to make puzzle", interaction, name)
-    #     await interaction.send("foo")
-
 
 def setup(bot):
     bot.add_cog(Admin(bot))
