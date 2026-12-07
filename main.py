@@ -12,9 +12,8 @@ intents = nextcord.Intents.all()
 class Bot(commands.Bot):
     def __init__(self):
         super().__init__(command_prefix=PREFIX, intents=intents)
-        self.session = None
+        # self.session = None
         self.db = Database()
-        self._db_ready = False
         self.load_cogs()
 
     def load_cogs(self):
@@ -25,12 +24,10 @@ class Bot(commands.Bot):
 
         print(f"Loaded all cogs")
 
-    async def on_ready(self):
-        if not self._db_ready:
-            await self.db.open()
-            self._db_ready = True
-            print("Connection with db opened!")
-
+    async def start(self, *args, **kwargs):
+        await self.db.open()
+        print("Connection with db opened!")
+        await super().start(*args, **kwargs)
 
     async def close(self):
         await self.db.close()
