@@ -17,6 +17,14 @@ class Comp:
     release_time: time
     alert: timedelta | None
 
+    def week(self, curr: date = datetime.now(TZ).date()) -> int:
+        if curr < self.start_date:
+            return 0
+        if curr >= self.end_date:
+            return 0
+
+        return (curr - self.start_date).days // 7 + 1
+
 async def get_comp(db: Database) -> Comp | None:
     row = await db.record(
         "SELECT name, channel_id, start_date, end_date, release_time, alert FROM Comp"
