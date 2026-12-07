@@ -13,8 +13,9 @@ class Bot(commands.Bot):
     def __init__(self):
         super().__init__(command_prefix=PREFIX, intents=intents)
         self.session = None
-        self.load_cogs()
         self.db = Database()
+        self._db_ready = False
+        self.load_cogs()
 
     def load_cogs(self):
         cogs = [path.split("/")[-1][:-3] for path in glob("./src/cogs/*.py")]
@@ -25,8 +26,10 @@ class Bot(commands.Bot):
         print(f"Loaded all cogs")
 
     async def on_ready(self):
-        await self.db.open()
-        print("Connection with db opened!")
+        if not self._db_ready:
+            await self.db.open()
+            self._db_ready = True
+            print("Connection with db opened!")
 
 
     async def close(self):
