@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
@@ -6,23 +7,16 @@ from nextcord.ext import tasks
 from nextcord.ext.commands import Cog
 
 from src.config import config
-from src.interactors.comp import get_comp, set_comp, clear_comp
-from src.interactors.puzzle import add_puzzle
+from src.helpers.comp import load_comp, save_comp, clear_comp
 
-TZ = ZoneInfo("Australia/Sydney")
-DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+from src.interactors.puzzle import db_add_puzzle
 
 WOPC_CHANNEL_ID = config["WOPC_CHANNEL_ID"]
-DEFAULT_RELEASE_TIME = "17:00"
-DEFAULT_NUM_WEEKS = 10
-# TODO: MOVE TO DB FOR PERSISTENCE
-RELEASE_SCHEDULE = {
-    "Monday": ["Logic", "Rebus"],
-    "Wednesday": ["Cryptic"],
-    "Friday": ["Minipuzz"],
-}
-# TODO: MAKE THIS DYNAMIC EVENTUALLY
-PUZZLE_TYPES = ["Logic", "Rebus", "Cryptic", "Minipuzz"]
+TZ = ZoneInfo("Australia/Sydney")
+
+# currently the only way for the slash choices to work. Find a way to make schedule edits not need restart
+PUZZLE_TYPES = load_comp().puzzle_types
+
 
 class ConfirmView(nextcord.ui.View):
     def __init__(self, interaction: nextcord.Interaction, timeout: float = 120):
@@ -50,7 +44,7 @@ class ConfirmView(nextcord.ui.View):
 
     async def on_timeout(self):
         await self.interaction.edit_original_message(
-            content="Command timed out! No action performaed",
+            content="Command timed out! No action performed",
             embed=None,
             view=None,
         )
@@ -93,27 +87,8 @@ class Admin(Cog):
             min_length=3,
             max_length=5,
         ),
-        # TODO: MAKE THE NEXT INPUTS FIELDS THAT CHANGE IN EMBED INSTEAD
-        # IN THAT MODAL, ALSO SUPPORT MORE PUZZLE TYPES AND SCHEDULES
-        weeks: int = nextcord.SlashOption(
-            description="The number of weeks competition will run (Default 10)",
-            default=10,
-            min_value=1,
-            max_value=52,
-        ),
-        release_time: str =  nextcord.SlashOption(
-            description="The default release time. Format: hh:mm (Default 17:00)",
-            default="17:00",
-            min_length=4,
-            max_length=5,
-        ),
-        channel: nextcord.TextChannel = nextcord.SlashOption(
-            description="Channel where the puzzles are released (Default #online-puzzle-comp)",
-            default=WOPC_CHANNEL_ID,
-            channel_types=[nextcord.ChannelType.text],
-        ),
     ):
-        if await get_comp(self.bot.db):
+        if load_comp().active:
             await interaction.send("Only 1 comp can run at a time!", ephemeral=True)
             return
 
@@ -126,24 +101,13 @@ class Admin(Cog):
             await interaction.send("Invalid start date!", ephemeral=True,)
             return
 
-        try:
-            release = datetime.strptime(release_time, "%H:%M").time()
-        except ValueError:
-            await interaction.send("Invalid release timee!", ephemeral=True,)
-            return
-
-        end = start + timedelta(weeks=weeks)
-        channel_id = channel.id if hasattr(channel, "id") else int(channel)
-        comp_id = f"{now.year} {name}"
+        name = f"{start.year}_{name.replace(' ', '_')}"
 
         embed = nextcord.Embed(
-            title=f"Confirm start of {comp_id} comp?",
+            title=f"Start {name} comp?",
             color=nextcord.Color.random(),
         )
         embed.add_field(name="👀 Start date", value=start.strftime("%d/%m/%Y"), inline=True)
-        embed.add_field(name="⏳ Duration", value=f"{weeks} weeks", inline=True)
-        embed.add_field(name="⌚ Release time", value=release.strftime("%H:%M"), inline=True)
-        embed.add_field(name="📢 Channel", value=f"<#{channel_id}>", inline=True)
 
         view = ConfirmView(interaction)
 
@@ -161,28 +125,35 @@ class Admin(Cog):
             )
             return
 
-        # TODO: MOVE schedule logic to db so future generations can change
-        if not await set_comp(self.bot.db, comp_id, channel_id, start, end, release):
+        # Check that a different comp hasn't just begin
+        comp = load_comp()
+        if comp.active:
             await interaction.edit_original_message(
-                content="Another comp has already started!",
-                embed=None,
-                view=None,
+                content="Another comp has already started!", embed=None, view=None
             )
             return
 
-        # Setup tasks loop
+        channel = WOPC_CHANNEL_ID.id if hasattr(WOPC_CHANNEL_ID, "id") else 0
+        save_comp(replace(comp, name=name, start_date=start))
 
-        schedule = (
-            f"{len(RELEASE_SCHEDULE)} puzzles will be released per week:\n" +
-            f"\n".join(f"**{day}:** {' or '.join(puzzles)}"
-                for day, puzzles in RELEASE_SCHEDULE.items()
-            )
+        # Setup tasks loop
+        days = {d: p for d, p in comp.schedule.items() if p}
+        schedule = f"{len(days)} puzzle days per week:\n" + "\n".join(
+            f"**{d}:** {' or '.join(p)}" for d, p in days.items()
         )
 
+        if comp.reminder is None:
+            reminders = "Off"
+        else:
+            reminders = f"Sent {int(comp.reminder.total_seconds() // 3600)}h before each release"
+
         embed.title = f"✅ The {name} WOPC is setup!"
+        embed.add_field(name="⏳ Duration", value=f"{comp.weeks} weeks", inline=True)
+        embed.add_field(name="⌚ Release time", value=comp.release_time.strftime("%H:%M"), inline=True)
+        embed.add_field(name="📢 Channel", value=f"<#{WOPC_CHANNEL_ID}>", inline=True)
         embed.add_field(name="📅 Current schedule", value=schedule, inline=False)
-        embed.add_field(name="🔔 Reminders", value="Reminders are sent the day before release", inline=False)
-        embed.set_footer(text=f"You can edit this by using /command blah blah")
+        embed.add_field(name="🔔 Reminders", value=reminders, inline=False)
+        embed.set_footer(text=f"You can edit these defaults by using /command blah blah. This will change all future comps")
         await interaction.edit_original_message(embed=embed, view=None)
 
     # ---------- end comp ----------
@@ -192,10 +163,9 @@ class Admin(Cog):
         self,
         interaction: nextcord.Interaction
     ):
-        if not await clear_comp(self.bot.db):
+        if not clear_comp(load_comp()):
             await interaction.send("No comp to end!", ephemeral=True)
             return
-
         # self.schedule_reminder(None)
         await interaction.send("Comp ended.")
 
@@ -203,16 +173,19 @@ class Admin(Cog):
     @nextcord.slash_command(name="comp_details", description="Get comp details")
     # @commands.has_role(EXEC_ID)
     async def comp_details(self, interaction: nextcord.Interaction):
-        comp = await get_comp(self.bot.db)
-        if comp is None:
+        comp = load_comp()
+        if not comp.active:
             await interaction.send("No comp running right now!", ephemeral=True)
             return
 
-        if comp.alert is None:
-            alert_text = "Off"
+        week = comp.week()
+        status = f"Week {week} of {comp.weeks}" if week else "Not running (not started or finished)"
+
+        if comp.reminder is None:
+            reminder_text = "Off"
         else:
-            hours = int(comp.alert.total_seconds() // 3600)
-            alert_text = f"{hours}h before each release"
+            hours = int(comp.reminder.total_seconds() // 3600)
+            reminder_text = f"{hours}h before each release"
 
         embed = nextcord.Embed(
             title=f"🏆 {comp.name} WOPC",
@@ -220,11 +193,16 @@ class Admin(Cog):
         )
         embed.add_field(name="🟢 Starts", value=comp.start_date.strftime("%d/%m/%Y"), inline=True)
         embed.add_field(name="🔴 Ends", value=comp.end_date.strftime("%d/%m/%Y"), inline=True)
-        embed.add_field(name="📢 Channel", value=f"<#{comp.channel_id}>", inline=True)
+        embed.add_field(name="📢 Channel", value=f"<#{WOPC_CHANNEL_ID}>", inline=True)
         embed.add_field(name="🕔 Release time", value=comp.release_time.strftime("%H:%M"), inline=True)
-        embed.add_field(name="🔔 Alert", value=alert_text, inline=True)
+        embed.add_field(name="🔔 Alert", value=reminder_text, inline=True)
+        embed.set_footer(text=status)
         await interaction.send(embed=embed)
 
+        # TODO: MAKE THE NEXT INPUTS FIELDS THAT CHANGE IN EMBED INSTEAD
+        # IN THAT MODAL, ALSO SUPPORT MORE PUZZLE TYPES AND SCHEDULES
+
+    # ---------- comp details ----------
     @nextcord.slash_command(name="add_puzzle", description="Add puzzle to comp")
     # @commands.has_role(EXEC_ID)
     async def add_puzzle(
@@ -236,7 +214,7 @@ class Admin(Cog):
         answer: str = nextcord.SlashOption(
             description="The answer to the puzzle"
         ),
-        type: str = nextcord.SlashOption(
+        puzzle_type: str = nextcord.SlashOption(
             description="The type of puzzle",
             choices=PUZZLE_TYPES
         ),
@@ -255,23 +233,25 @@ class Admin(Cog):
         ),
     ):
 
-        comp = await get_comp(self.bot.db)
-        if comp is None:
-                await interaction.send("No comp running! Start a comp to add puzzles", ephemeral=True)
-                return
+        comp = load_comp(comp)
+        if not comp.active:
+            await interaction.send("No comp running! Start a comp to add puzzles", ephemeral=True)
+            return
+
+        if week < 1 or week > comp.weeks:
+            await interaction.send("Week value out of range for comp!", ephemeral=True)
+            return
+            # week = max(comp.week(), 1)
+
         await interaction.response.defer()
-
-        # if week is None:
-        #     week = max(comp.week(), 1)
-
-        puzzle_id = f"{comp.name}_W{week}_{type}"
+        puzzle_id = f"{comp.name}_W{week}_{puzzle_type}"
         # print("Exec wants to make puzzle", interaction, image, type)
         # await interaction.send("foo")
 
         # TODO: Write create_puzzle in interactors/puzzle.py
         # TODO: save the image as an image link
-        if not await add_puzzle(self.bot.db, puzzle_id, image.url, answer, author, link):
-            await interaction.send(f"Puzzle for Week {week} {type} already exists!")
+        if not await db_add_puzzle(self.bot.db, puzzle_id, image.url, answer, author, link):
+            await interaction.followup.send(f"Puzzle for Week {week} {puzzle_type} already exists!")
             return
 
         await interaction.followup.send(

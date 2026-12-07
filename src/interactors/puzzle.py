@@ -4,7 +4,6 @@ from zoneinfo import ZoneInfo
 from psycopg.errors import UniqueViolation
 
 from src.db.database import Database
-from src.interactors.comp import get_comp
 
 TZ = ZoneInfo("Australia/Sydney")
 
@@ -16,7 +15,7 @@ class Puzzle:
     author: str
     link: str | None
 
-async def add_puzzle(
+async def db_add_puzzle(
     db: Database,
     puzzle_id: str,
     image_url: str,
