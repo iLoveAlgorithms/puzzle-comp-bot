@@ -105,7 +105,7 @@ class Admin(Cog):
             await interaction.send("Invalid start date!", ephemeral=True,)
             return
 
-        name = f"{start.year}_{name.replace(' ', '_')}"
+        name = f"{start.year} {name}"
 
         embed = nextcord.Embed(
             title=f"Start comp {name}?",
@@ -191,7 +191,12 @@ class Admin(Cog):
     # TODO: MAKE COMMANDS TO EDIT SETTINGS
     # IN THAT MODAL, ALSO SUPPORT MORE PUZZLE TYPES AND SCHEDULES
 
-    # ---------- comp details ----------
+    # # ---------- Helper function for autocomplete ----------
+    # async def _puzzle_types(self, interaction: nextcord.Interaction, current: str):
+    #     types = [t for t in self.settings.puzzle_types if current.lower() in t.lower()]
+    #     await interaction.response.send_autocomplete(types[:25])
+    
+    # ---------- add puzzle ----------
     @nextcord.slash_command(name="add_puzzle", description="Add puzzle to comp")
     # @commands.has_role(EXEC_ID)
     async def add_puzzle(
@@ -237,8 +242,7 @@ class Admin(Cog):
             return
 
         await interaction.response.defer()
-        puzzle_id = f"{self.settings.name}_W{week}_{puzzle_type}"
-        print("Exec wants to make puzzle", interaction, image, type)
+        puzzle_id = f"W{week}_{puzzle_type}"
 
         if not await self.puzzles.add_puzzle(
             puzzle_id, image, answer, author, link, release_time
@@ -253,10 +257,56 @@ class Admin(Cog):
             f"Puzzle will release at {release_time.strftime(DATETIME_FORMAT)}"
         )
 
-    @add_puzzle.on_autocomplete("puzzle_type")
-    async def puzzle_type_autocomplete(self, interaction: nextcord.Interaction, current: str):
-        types = [t for t in self.settings.puzzle_types if current.lower() in t.lower()]
-        await interaction.response.send_autocomplete(types[:25])
+    # @add_puzzle.on_autocomplete("puzzle_type")
+    # async def add_ac(self, interaction: nextcord.Interaction, current: str):
+    #     await self._puzzle_types(interaction, current)
+
+# ---------- delete puzzle ----------
+    @nextcord.slash_command(name="delete_puzzle", description="Delete future puzzle from comp")
+    # @commands.has_role(EXEC_ID)
+    async def delete_puzzle(
+        self,
+        interaction: nextcord.Interaction,
+        week: int = nextcord.SlashOption(
+            description="The week this puzzle will be scheduled for",
+            min_value=1,
+            max_value=52,
+        ),
+        puzzle_type: str = nextcord.SlashOption(
+            description="The type of puzzle",
+        ),
+    ):
+        if not self.settings.is_setup:
+            await interaction.send("No comp running! No puzzles to delete", ephemeral=True)
+            return
+
+        if week > self.settings.weeks:
+            await interaction.send("Invalid week!", ephemeral=True)
+            return
+
+        await interaction.response.defer()
+        puzzle_id = f"W{week}_{puzzle_type}"
+
+
+        puzzle = await self.puzzles.get_puzzle(puzzle_id)
+        if puzzle is None:
+            await interaction.followup.send(
+                f"No puzzle exists for {puzzle_id}!"
+            )
+            return
+
+        if puzzle.released:
+            await interaction.followup.send(f"Cannot delete puzzle that has been released!")
+            return
+
+        await self.puzzles.delete_puzzle(puzzle_id)
+        await interaction.followup.send(f"Puzzle {puzzle_id} deleted!\n")
+
+    # @delete_puzzle.on_autocomplete("puzzle_type")
+    # async def delete_ac(self, interaction: nextcord.Interaction, current: str):
+    #     await self._puzzle_types(interaction, current)
+
+    
 
 def setup(bot):
     bot.add_cog(Admin(bot))

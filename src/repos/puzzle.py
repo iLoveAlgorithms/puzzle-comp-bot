@@ -17,6 +17,13 @@ class Puzzle:
     release_time: datetime
     released: bool = False
 
+    @property
+    def release_week(self) -> int:
+        return int(self.puzzle_id.split('_', 1)[0][1:])
+
+    @property
+    def type(self) -> str:
+        return self.puzzle_id.split('_', 1)[1]
 
 class PuzzleRepo:
     def __init__(self, db: Database):
@@ -43,11 +50,22 @@ class PuzzleRepo:
             return False
         return True
 
+    async def get_puzzle(self, puzzle_id: str) -> Puzzle | None:
+        row = await self.db.record(
+            """
+            SELECT puzzle_id, image_url, answer, author, link, release_time, released
+            FROM Puzzles
+            WHERE puzzle_id = %s
+            """,
+            puzzle_id
+        )
+        return Puzzle(*row) if row else None
+
     async def get_scheduled(self) -> list[Puzzle]:
         rows = await self.db.records(
             """
             SELECT puzzle_id, image_url, answer, author, link, release_time, released
-            FROM PUZZLES
+            FROM Puzzles
             WHERE released = FALSE AND release_time <= NOW()
             ORDER by release_time
             """
@@ -58,7 +76,17 @@ class PuzzleRepo:
         await self.db.execute(
             """
             UPDATE Puzzles
-            SET released = True
+            SET released = TRUE
+            WHERE puzzle_id = %s
+            """,
+            puzzle_id
+        )
+
+
+    async def delete_puzzle(self, puzzle_id: str) -> None:
+        await self.db.execute(
+            """
+            DELETE FROM Puzzles
             WHERE puzzle_id = %s
             """,
             puzzle_id

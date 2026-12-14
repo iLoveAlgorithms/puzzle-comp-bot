@@ -33,7 +33,7 @@ class Scheduler(Cog):
             if channel is None:
                 return
             for puzzle in await self.puzzles.get_scheduled():
-                if not puzzle.puzzle_id.startswith(f"{self.settings.name}_"):
+                if not puzzle.puzzle_id.startswith(f"W{self.settings.week()}_"):
                     continue
 
                 msg = (
