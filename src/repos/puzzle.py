@@ -46,13 +46,13 @@ class PuzzleRepo:
     async def get_scheduled(self) -> list[Puzzle]:
         rows = await self.db.records(
             """
-            SELECT (puzzle_id, image_url, answer, author, link, release_time)
+            SELECT puzzle_id, image_url, answer, author, link, release_time, released
             FROM PUZZLES
             WHERE released = FALSE AND release_time <= NOW()
             ORDER by release_time
             """
         )
-        return [Puzzle(**r) for r in rows]
+        return [Puzzle(*r) for r in rows]
 
     async def mark_released(self, puzzle_id: str) -> None:
         await self.db.execute(

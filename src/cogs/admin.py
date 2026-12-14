@@ -6,7 +6,6 @@ from nextcord.ext.commands import Cog
 
 from src.helpers.settings import Settings
 from src.repos.puzzle import PuzzleRepo
-# db_get_due_puzzles, db_mark_released
 
 TZ = ZoneInfo("Australia/Sydney")
 DATE_FORMAT = "%d/%m/%Y"
@@ -66,7 +65,7 @@ class ConfirmView(nextcord.ui.View):
 class Admin(Cog):
     def __init__(self, bot):
         self.bot = bot
-        self.settings: Settings = bot.settings
+        self.settings = bot.settings
         self.puzzles = PuzzleRepo(bot.db)
 
     @Cog.listener()
