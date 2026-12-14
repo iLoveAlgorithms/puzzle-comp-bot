@@ -38,7 +38,7 @@ class Settings:
     
     @property
     def end_date(self) -> date | None:
-        if not self.start_date is None:
+        if self.start_date is None:
             return None
         return self.start_date + timedelta(weeks=self.weeks)
 
