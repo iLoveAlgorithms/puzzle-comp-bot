@@ -206,8 +206,8 @@ class Admin(Cog):
     async def add_puzzle(
         self,
         interaction: nextcord.Interaction,
-        image: nextcord.Attachment = nextcord.SlashOption(
-            description="Image of the puzzle"
+        image: str = nextcord.SlashOption(
+            description="URL to the image of the puzzle"
         ),
         answer: str = nextcord.SlashOption(
             description="The answer to the puzzle"
@@ -220,12 +220,12 @@ class Admin(Cog):
         ),
         week: int = nextcord.SlashOption(
             description="The week this puzzle will be scheduled for (Default current week)",
-            # default=None,
+            # default=settings.week,
             min_value=1,
-            max_value=52,
+            max_value=settings.weeks,
         ),
         link: str = nextcord.SlashOption(
-            description="A link to an interactive puzzle",
+            description="A link to an interactive version",
             default=None
         ),
     ):
@@ -233,25 +233,37 @@ class Admin(Cog):
             await interaction.send("No comp running! Start a comp to add puzzles", ephemeral=True)
             return
 
-        if week < 1 or week > settings.weeks:
-            await interaction.send("Week value out of range for comp!", ephemeral=True)
+        # if not settings.week: # TODO: OR PUZZLE ALREADY EXISTS
+        #     await interaction.send("Invalid week!", ephemeral=True)
+        #     return
+        
+
+        if puzzle_type not in settings.puzzle_types:
+            await interaction.send(
+                f"Unknown puzzle type! Valid types: {', '.join(settings.puzzle_types)}",
+                ephemeral=True,
+            )
             return
-            # week = max(comp.week(), 1)
 
         await interaction.response.defer()
         puzzle_id = f"{settings.name}_W{week}_{puzzle_type}"
-        # print("Exec wants to make puzzle", interaction, image, type)
+        print("Exec wants to make puzzle", interaction, image, type)
         # await interaction.send("foo")
 
         # TODO: Write create_puzzle in interactors/puzzle.py
         # TODO: save the image as an image link
-        if not await db_add_puzzle(self.bot.db, puzzle_id, image.url, answer, author, link):
+        if not await db_add_puzzle(self.bot.db, puzzle_id, image, answer, author, link):
             await interaction.followup.send(f"Puzzle for Week {week} {puzzle_type} already exists!")
             return
 
         await interaction.followup.send(
             f"Puzzle created! The ID for this puzzle is {puzzle_id}"
         )
+
+    @add_puzzle.on_autocomplete("puzzle_type")
+    async def puzzle_type_autocomplete(self, interaction: nextcord.Interaction, current: str):
+        types = [t for t in settings.puzzle_types if current.lower() in t.lower()]
+        await interaction.response.send_autocomplete(types[:25])
 
 def setup(bot):
     bot.add_cog(Admin(bot))
