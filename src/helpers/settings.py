@@ -6,8 +6,9 @@ from datetime import date, datetime, time, timedelta
 from typing import Any, ClassVar
 from zoneinfo import ZoneInfo
 
-SETTINGS = Path("settings.json")
+SETTINGS_PATH = Path("settings.json")
 TZ = ZoneInfo("Australia/Sydney")
+DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
 class Settings:
 
@@ -21,7 +22,19 @@ class Settings:
     reminder: timedelta | None
     schedule: dict[str, list[str]]
 
-    _FIELDS = ("name", "start_date", "weeks", "release_time", "channel_id", "reminder", "schedule")
+    # DEFAULT MESSAGE
+    # PING ROLE
+    # POINTS SCORING SYSTEM
+
+    _FIELDS: ClassVar[tuple[str, ...]] = (
+        "name",
+        "start_date",
+        "weeks",
+        "release_time",
+        "channel_id",
+        "reminder",
+        "schedule"
+    )
 
     def __new__(cls) -> Settings:
         if cls._instance is None:
@@ -32,10 +45,8 @@ class Settings:
     
     # ---------- derived values ----------
     @property
-    def active(self) -> bool:
-        if self.name is None or self.end_date is None:
-            return False
-        return datetime.now(TZ).date() < self.end_date
+    def is_setup(self) -> bool:
+        return self.name is not None and self.start_date is not None
     
     @property
     def end_date(self) -> date | None:
@@ -46,14 +57,36 @@ class Settings:
     @property
     def puzzle_types(self) -> list[str]:
         return list(dict.fromkeys(t for ts in self.schedule.values() for t in ts))
+
+    @property
+    def status(self) -> str:
+        if not self.is_setup:
+            return "No comp active"
+        today = datetime.now(TZ).date()
+        if today < self.start_date:
+            return "Comp has not started!"
+        elif today >= self.end_date:
+            return "Comp has already finished!"
+
+        return f"Week {self.week()} of {self.weeks}"
     
     def week(self, curr: date | None = None) -> int | None:
-        if not self.active:
+        if not self.is_setup:
             return None
         curr = curr or datetime.now(TZ).date()
         if curr < self.start_date or curr >= self.end_date:
             return None
         return (curr - self.start_date).days // 7 + 1
+
+    def release_datetime(self, week: int, puzzle_type: str) -> datetime | None:
+        if self.start_date is None:
+            return None
+        for day, types in self.schedule.items():
+            if puzzle_type in types:
+                offset = (DAYS.index(day) - self.start_date.weekday()) % 7
+                d = self.start_date + timedelta(weeks=week - 1, days=offset)
+                return datetime.combine(d, self.release_time, tzinfo=TZ)
+        return None
 
     # ---------- update settings ----------
     def update(self, **changes: Any) -> None:
@@ -65,13 +98,13 @@ class Settings:
         self._save()
 
     def start(self, name: str, start_date: date) -> bool:
-        if self.active:
+        if self.is_setup:
             return False
         self.update(name=name, start_date=start_date)
         return True
 
     def end(self) -> bool:
-        if not self.active:
+        if not self.is_setup:
             return False
         self.update(name=None, start_date=None)
         return True
@@ -81,7 +114,7 @@ class Settings:
 
     # ---------- persistence ----------
     def _load(self) -> None:
-        s = json.loads(SETTINGS.read_text())
+        s = json.loads(SETTINGS_PATH.read_text())
         self.name = s["name"]
         self.start_date = date.fromisoformat(s["start_date"]) if s["start_date"] else None
         self.weeks = s["weeks"]
@@ -100,6 +133,6 @@ class Settings:
             "reminder_hours": int(self.reminder.total_seconds() // 3600) if self.reminder else None,
             "schedule": self.schedule,
         }
-        tmp = SETTINGS.with_suffix(".json.tmp")
+        tmp = SETTINGS_PATH.with_suffix(".json.tmp")
         tmp.write_text(json.dumps(payload, indent=2))
-        tmp.replace(SETTINGS)  # atomic swap
+        tmp.replace(SETTINGS_PATH)  # atomic swap

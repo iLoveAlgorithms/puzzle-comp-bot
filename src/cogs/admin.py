@@ -2,15 +2,15 @@ from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 import nextcord
-from nextcord.ext import tasks
 from nextcord.ext.commands import Cog
 
 from src.helpers.settings import Settings
 from src.interactors.puzzle import db_add_puzzle
+# db_get_due_puzzles, db_mark_released
 
 TZ = ZoneInfo("Australia/Sydney")
-
-settings = Settings()
+DATE_FORMAT = "%d/%m/%Y"
+DATETIME_FORMAT = "%d/%m/%Y %H:%M"
 
 def add_settings_fields(settings: Settings, embed: nextcord.Embed) -> None:
     days = {d: p for d, p in settings.schedule.items() if p}
@@ -21,10 +21,13 @@ def add_settings_fields(settings: Settings, embed: nextcord.Embed) -> None:
     if settings.reminder is None:
         reminders = "Off"
     else:
-        reminders = f"Sent {int(settings.reminder.total_seconds() // 3600)}h before each release"
+        hours = int(settings.reminder.total_seconds() // 3600)
+        reminders = f"{hours} hours before each release"
+
+    release_time = settings.release_time.strftime("%H:%M")
 
     embed.add_field(name="⏳ Duration", value=f"{settings.weeks} weeks", inline=True)
-    embed.add_field(name="⌚ Release time", value=settings.release_time.strftime("%H:%M"), inline=True)
+    embed.add_field(name="⌚ Release time", value=release_time, inline=True)
     embed.add_field(name="📢 Channel", value=f"<#{settings.channel_id}>", inline=True)
     embed.add_field(name="🔔 Reminders", value=reminders, inline=True)
     embed.add_field(name="📅 Current schedule", value=schedule, inline=False)
@@ -63,24 +66,11 @@ class ConfirmView(nextcord.ui.View):
 class Admin(Cog):
     def __init__(self, bot):
         self.bot = bot
-
-        self.datetime_format = "%d/%m/%Y %H:%M"
+        self.settings: Settings = bot.settings
 
     @Cog.listener()
     async def on_ready(self):
         print("Admin ready!")
-
-    # ---------- the daily task ----------
-    # @tasks.loop(time=time(hour=17, minute=0, tzinfo=TZ))
-    # async def reminder(self):
-    #     today = datetime.now(TZ).date()
-    #     tag = make_tag_from_date_week_yr_etc.
-    #     puzzles = get_puzzle()
-    #
-    # @daily_reminder.before_loop
-    # async def before_daily_reminder(self):
-    #     await self.bot.wait_until_ready()
-
 
     # ---------- start comp ----------
     @nextcord.slash_command(name="start_comp", description="Start a competition")
@@ -99,8 +89,11 @@ class Admin(Cog):
             max_length=5,
         ),
     ):
-        if settings.active:
-            await interaction.send("Only 1 comp can run at a time!", ephemeral=True)
+        if self.settings.is_setup:
+            await interaction.send(
+                "Only 1 comp can run at a time! End comp to start new comp.",
+                ephemeral=True
+            )
             return
 
         now = datetime.now(TZ).date()
@@ -118,10 +111,14 @@ class Admin(Cog):
             title=f"Start comp {name}?",
             color=nextcord.Color.random(),
         )
-        embed.add_field(name="🟢 Start date", value=start.strftime("%d/%m/%Y"), inline=True)
-        embed.add_field(name="🔴 End date", value=(start + timedelta(weeks=settings.weeks)).strftime("%d/%m/%Y"), inline=True)
-        add_settings_fields(settings=settings, embed=embed)
-        embed.set_footer(text=f"You can edit these settings by using /command blah blah. This will change all future comps")
+        end = start + timedelta(weeks=self.settings.weeks)
+        embed.add_field(name="🟢 Start date", value=start.strftime(DATE_FORMAT), inline=True)
+        embed.add_field(name="🔴 End date", value=end.strftime(DATE_FORMAT), inline=True)
+        add_settings_fields(settings=self.settings, embed=embed)
+        embed.set_footer(
+            text=f"You can edit these settings by using /command blah blah. "
+            "This will change all future comps"
+        )
 
         view = ConfirmView(interaction)
 
@@ -133,20 +130,19 @@ class Admin(Cog):
 
         if not view.value:
             await interaction.edit_original_message(
-                content="❌ Setup cancelled.",
-                embed=None,
-                view=None,
+                content="❌ Setup cancelled.", embed=None, view=None,
             )
             return
 
         # Check that a different comp hadn't just begun
-        if not settings.start(name, start):
+        if not self.settings.start(name, start):
             await interaction.edit_original_message(
                 content="Another comp has already started!", embed=None, view=None
             )
             return
 
         embed.title = f"✅ The {name} WOPC is setup!"
+        embed.add_field(name="📍 Status", value=self.settings.status, inline=False)
 
         # Setup tasks loop
 
@@ -159,7 +155,7 @@ class Admin(Cog):
         self,
         interaction: nextcord.Interaction
     ):
-        if not settings.end():
+        if not self.settings.end():
             await interaction.send("No comp to end!", ephemeral=True)
             return
         # self.schedule_reminder(None)
@@ -169,28 +165,26 @@ class Admin(Cog):
     @nextcord.slash_command(name="comp_details", description="Get comp details")
     # @commands.has_role(EXEC_ID)
     async def comp_details(self, interaction: nextcord.Interaction):
-        if not settings.active:
+        if not self.settings.is_setup:
             await interaction.send("No comp running right now!", ephemeral=True)
             return
 
-        week = settings.week()
-        now = datetime.now(TZ).date()
-        if week:
-            status = f"Week {week} of {settings.weeks}"
-        elif now < settings.start_date:
-            status = f"Comp has not started!"
-        else:
-            status = f"Comp has already finished!"
-
-
         embed = nextcord.Embed(
-            title=f"🏆 Comp {settings.name}",
+            title=f"🏆 Comp {self.settings.name}",
             color=nextcord.Color.random(),
         )
-        embed.add_field(name="🟢 Start date", value=settings.start_date.strftime("%d/%m/%Y"), inline=True)
-        embed.add_field(name="🔴 End date", value=settings.end_date.strftime("%d/%m/%Y"), inline=True)
-        add_settings_fields(settings=settings, embed=embed)
-        embed.add_field(name="📍 Status", value=status, inline=False)
+        embed.add_field(
+            name="🟢 Start date",
+            value=self.settings.start_date.strftime("%d/%m/%Y"),
+            inline=True
+        )
+        embed.add_field(
+            name="🔴 End date",
+            value=self.settings.end_date.strftime("%d/%m/%Y"),
+            inline=True
+        )
+        add_settings_fields(settings=self.settings, embed=embed)
+        embed.add_field(name="📍 Status", value=self.settings.status, inline=False)
         embed.set_footer(text="Edit comp settings by using /command.")
         await interaction.send(embed=embed)
 
@@ -216,50 +210,52 @@ class Admin(Cog):
             description="Author of puzzle"
         ),
         week: int = nextcord.SlashOption(
-            description="The week this puzzle will be scheduled for (Default current week)",
+            description="The week this puzzle will be scheduled for",
             # default=settings.week,
             min_value=1,
-            max_value=settings.weeks,
+            max_value=52,
         ),
         link: str = nextcord.SlashOption(
             description="A link to an interactive version",
             default=None
         ),
     ):
-        if not settings.active:
+        if not self.settings.is_setup:
             await interaction.send("No comp running! Start a comp to add puzzles", ephemeral=True)
             return
 
-        # if not settings.week: # TODO: OR PUZZLE ALREADY EXISTS
-        #     await interaction.send("Invalid week!", ephemeral=True)
-        #     return
+        if week > self.settings.weeks:
+            await interaction.send("Invalid week!", ephemeral=True)
+            return
 
-
-        if puzzle_type not in settings.puzzle_types:
+        release_time = self.settings.release_datetime(week, puzzle_type)
+        if release_time is None:
             await interaction.send(
-                f"Unknown puzzle type! Valid types: {', '.join(settings.puzzle_types)}",
+                f"Unknown puzzle type! Valid types: {', '.join(self.settings.puzzle_types)}",
                 ephemeral=True,
             )
             return
 
         await interaction.response.defer()
-        puzzle_id = f"{settings.name}_W{week}_{puzzle_type}"
+        puzzle_id = f"{self.settings.name}_W{week}_{puzzle_type}"
         print("Exec wants to make puzzle", interaction, image, type)
-        # await interaction.send("foo")
 
-        # TODO: Write create_puzzle in interactors/puzzle.py
-        # TODO: save the image as an image link
-        if not await db_add_puzzle(self.bot.db, puzzle_id, image, answer, author, link):
-            await interaction.followup.send(f"Puzzle for Week {week} {puzzle_type} already exists!")
+        if not await db_add_puzzle(
+            self.bot.db, puzzle_id, image, answer, author, link, release_time
+        ):
+            await interaction.followup.send(
+                f"Puzzle for Week {week} {puzzle_type} already exists!"
+            )
             return
 
         await interaction.followup.send(
-            f"Puzzle created! The ID for this puzzle is {puzzle_id}"
+            f"Puzzle created! The ID for this puzzle is {puzzle_id}\n"
+            f"Puzzle will release at {release_time.strftime(DATETIME_FORMAT)}"
         )
 
     @add_puzzle.on_autocomplete("puzzle_type")
     async def puzzle_type_autocomplete(self, interaction: nextcord.Interaction, current: str):
-        types = [t for t in settings.puzzle_types if current.lower() in t.lower()]
+        types = [t for t in self.settings.puzzle_types if current.lower() in t.lower()]
         await interaction.response.send_autocomplete(types[:25])
 
 def setup(bot):

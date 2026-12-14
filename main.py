@@ -4,6 +4,7 @@ import nextcord
 from nextcord.ext import commands
 
 from src.db.database import Database
+from src.helpers.settings import Settings
 from src.helpers.config import config
 
 PREFIX = '!'
@@ -14,6 +15,7 @@ class Bot(commands.Bot):
         super().__init__(command_prefix=PREFIX, intents=intents)
         # self.session = None
         self.db = Database()
+        self.settings = Settings()
         self.load_cogs()
 
     def load_cogs(self):
