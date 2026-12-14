@@ -4,7 +4,7 @@ import nextcord
 from nextcord.ext import commands
 
 from src.db.database import Database
-from src.config import config
+from src.helpers.config import config
 
 PREFIX = '!'
 intents = nextcord.Intents.all()

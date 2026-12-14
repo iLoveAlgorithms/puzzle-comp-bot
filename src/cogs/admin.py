@@ -5,12 +5,9 @@ import nextcord
 from nextcord.ext import tasks
 from nextcord.ext.commands import Cog
 
-from src.config import config
 from src.helpers.settings import Settings
-
 from src.interactors.puzzle import db_add_puzzle
 
-WOPC_CHANNEL_ID = config["WOPC_CHANNEL_ID"]
 TZ = ZoneInfo("Australia/Sydney")
 
 settings = Settings()
@@ -28,7 +25,7 @@ def add_settings_fields(settings: Settings, embed: nextcord.Embed) -> None:
 
     embed.add_field(name="⏳ Duration", value=f"{settings.weeks} weeks", inline=True)
     embed.add_field(name="⌚ Release time", value=settings.release_time.strftime("%H:%M"), inline=True)
-    embed.add_field(name="📢 Channel", value=f"<#{WOPC_CHANNEL_ID}>", inline=True)
+    embed.add_field(name="📢 Channel", value=f"<#{settings.channel_id}>", inline=True)
     embed.add_field(name="🔔 Reminders", value=reminders, inline=True)
     embed.add_field(name="📅 Current schedule", value=schedule, inline=False)
 
@@ -236,7 +233,7 @@ class Admin(Cog):
         # if not settings.week: # TODO: OR PUZZLE ALREADY EXISTS
         #     await interaction.send("Invalid week!", ephemeral=True)
         #     return
-        
+
 
         if puzzle_type not in settings.puzzle_types:
             await interaction.send(

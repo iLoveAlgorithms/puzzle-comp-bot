@@ -3,6 +3,7 @@
     "start_date": null,
     "weeks": 10,
     "release_time": "17:00",
+    "channel_id": 1579309272095793213,
     "reminder_hours": 24,
     "schedule": {
         "Monday": ["Logic", "Rebus"],

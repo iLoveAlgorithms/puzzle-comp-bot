@@ -19,6 +19,7 @@ class Settings:
     release_time: time
     reminder: timedelta | None
     schedule: dict[str, list[str]]
+    channel_id: int
 
     _FIELDS = ("name", "start_date", "weeks", "release_time", "reminder", "schedule")
 
