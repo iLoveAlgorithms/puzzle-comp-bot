@@ -33,6 +33,7 @@ class Bot(commands.Bot):
 
     async def close(self):
         await self.db.close()
+        print("Connection with db closed!")
         await super().close()
 
     
