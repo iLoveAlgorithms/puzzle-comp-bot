@@ -5,7 +5,7 @@ import nextcord
 from nextcord.ext.commands import Cog
 
 from src.helpers.settings import Settings
-from src.interactors.puzzle import db_add_puzzle
+from src.repos.puzzle import PuzzleRepo
 # db_get_due_puzzles, db_mark_released
 
 TZ = ZoneInfo("Australia/Sydney")
@@ -67,6 +67,7 @@ class Admin(Cog):
     def __init__(self, bot):
         self.bot = bot
         self.settings: Settings = bot.settings
+        self.puzzles = PuzzleRepo(bot.db)
 
     @Cog.listener()
     async def on_ready(self):
@@ -240,8 +241,8 @@ class Admin(Cog):
         puzzle_id = f"{self.settings.name}_W{week}_{puzzle_type}"
         print("Exec wants to make puzzle", interaction, image, type)
 
-        if not await db_add_puzzle(
-            self.bot.db, puzzle_id, image, answer, author, link, release_time
+        if not await self.puzzles.add_puzzle(
+            puzzle_id, image, answer, author, link, release_time
         ):
             await interaction.followup.send(
                 f"Puzzle for Week {week} {puzzle_type} already exists!"
