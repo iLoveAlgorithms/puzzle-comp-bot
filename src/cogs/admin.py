@@ -1,4 +1,3 @@
-from dataclasses import replace
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
@@ -30,8 +29,8 @@ def add_settings_fields(settings: Settings, embed: nextcord.Embed) -> None:
     embed.add_field(name="⏳ Duration", value=f"{settings.weeks} weeks", inline=True)
     embed.add_field(name="⌚ Release time", value=settings.release_time.strftime("%H:%M"), inline=True)
     embed.add_field(name="📢 Channel", value=f"<#{WOPC_CHANNEL_ID}>", inline=True)
+    embed.add_field(name="🔔 Reminders", value=reminders, inline=True)
     embed.add_field(name="📅 Current schedule", value=schedule, inline=False)
-    embed.add_field(name="🔔 Reminders", value=reminders, inline=False)
 
 class ConfirmView(nextcord.ui.View):
     def __init__(self, interaction: nextcord.Interaction, timeout: float = 120):
@@ -122,7 +121,8 @@ class Admin(Cog):
             title=f"Start comp {name}?",
             color=nextcord.Color.random(),
         )
-        embed.add_field(name="👀 Start date", value=start.strftime("%d/%m/%Y"), inline=True)
+        embed.add_field(name="🟢 Start date", value=start.strftime("%d/%m/%Y"), inline=True)
+        embed.add_field(name="🔴 End date", value=(start + timedelta(weeks=settings.weeks)).strftime("%d/%m/%Y"), inline=True)
         add_settings_fields(settings=settings, embed=embed)
         embed.set_footer(text=f"You can edit these settings by using /command blah blah. This will change all future comps")
 
@@ -177,7 +177,13 @@ class Admin(Cog):
             return
 
         week = settings.week()
-        status = f"Week {week} of {settings.weeks}" if week else "Not running (not started or finished)"
+        now = datetime.now(TZ).date()
+        if week:
+            status = f"Week {week} of {settings.weeks}"
+        elif now < settings.start_date:
+            status = f"Comp has not started!"
+        else:
+            status = f"Comp has already finished!"
 
 
         embed = nextcord.Embed(
@@ -187,11 +193,12 @@ class Admin(Cog):
         embed.add_field(name="🟢 Start date", value=settings.start_date.strftime("%d/%m/%Y"), inline=True)
         embed.add_field(name="🔴 End date", value=settings.end_date.strftime("%d/%m/%Y"), inline=True)
         add_settings_fields(settings=settings, embed=embed)
-        embed.set_footer(text=status)
+        embed.add_field(name="📍 Status", value=status, inline=False)
+        embed.set_footer(text="Edit comp settings by using /command.")
         await interaction.send(embed=embed)
 
-        # TODO: MAKE THE NEXT INPUTS FIELDS THAT CHANGE IN EMBED INSTEAD
-        # IN THAT MODAL, ALSO SUPPORT MORE PUZZLE TYPES AND SCHEDULES
+    # TODO: MAKE COMMANDS TO EDIT SETTINGS
+    # IN THAT MODAL, ALSO SUPPORT MORE PUZZLE TYPES AND SCHEDULES
 
     # ---------- comp details ----------
     @nextcord.slash_command(name="add_puzzle", description="Add puzzle to comp")
