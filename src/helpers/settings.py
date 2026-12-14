@@ -17,11 +17,11 @@ class Settings:
     start_date: date | None
     weeks: int
     release_time: time
+    channel_id: int
     reminder: timedelta | None
     schedule: dict[str, list[str]]
-    channel_id: int
 
-    _FIELDS = ("name", "start_date", "weeks", "release_time", "reminder", "schedule")
+    _FIELDS = ("name", "start_date", "weeks", "release_time", "channel_id", "reminder", "schedule")
 
     def __new__(cls) -> Settings:
         if cls._instance is None:
@@ -86,6 +86,7 @@ class Settings:
         self.start_date = date.fromisoformat(s["start_date"]) if s["start_date"] else None
         self.weeks = s["weeks"]
         self.release_time = time.fromisoformat(s["release_time"])
+        self.channel_id = s["channel_id"]
         self.reminder = timedelta(hours=s["reminder_hours"]) if s["reminder_hours"] else None
         self.schedule = s["schedule"]
 
@@ -95,6 +96,7 @@ class Settings:
             "start_date": self.start_date.isoformat() if self.start_date else None,
             "weeks": self.weeks,
             "release_time": self.release_time.strftime("%H:%M"),
+            "channel_id": self.channel_id,
             "reminder_hours": int(self.reminder.total_seconds() // 3600) if self.reminder else None,
             "schedule": self.schedule,
         }
