@@ -32,11 +32,13 @@ class Settings:
     # ---------- derived values ----------
     @property
     def active(self) -> bool:
-        return self.name is not None and self.start_date is not None
+        if self.name is None or self.end_date is None:
+            return False
+        return datetime.now(TZ).date() < self.end_date
     
     @property
     def end_date(self) -> date | None:
-        if not self.active:
+        if not self.start_date is None:
             return None
         return self.start_date + timedelta(weeks=self.weeks)
 
@@ -44,15 +46,13 @@ class Settings:
     def puzzle_types(self) -> list[str]:
         return list(dict.fromkeys(t for ts in self.schedule.values() for t in ts))
     
-    def week(self, curr: date | None = None) -> int:
+    def week(self, curr: date | None = None) -> int | None:
         if not self.active:
-            return 0
+            return None
         curr = curr or datetime.now(TZ).date()
         if curr < self.start_date or curr >= self.end_date:
-            return 0
-
+            return None
         return (curr - self.start_date).days // 7 + 1
-
 
     # ---------- update settings ----------
     def update(self, **changes: Any) -> None:

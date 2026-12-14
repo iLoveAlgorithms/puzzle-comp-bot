@@ -7,16 +7,31 @@ from nextcord.ext import tasks
 from nextcord.ext.commands import Cog
 
 from src.config import config
-from src.helpers.comp import load_comp, save_comp, clear_comp
+from src.helpers.settings import Settings
 
 from src.interactors.puzzle import db_add_puzzle
 
 WOPC_CHANNEL_ID = config["WOPC_CHANNEL_ID"]
 TZ = ZoneInfo("Australia/Sydney")
 
-# currently the only way for the slash choices to work. Find a way to make schedule edits not need restart
-PUZZLE_TYPES = load_comp().puzzle_types
+settings = Settings()
 
+def add_settings_fields(settings: Settings, embed: nextcord.Embed) -> None:
+    days = {d: p for d, p in settings.schedule.items() if p}
+    schedule = f"{len(days)} puzzle days per week:\n" + "\n".join(
+        f"**{d}:** {' or '.join(p)}" for d, p in days.items()
+    )
+
+    if settings.reminder is None:
+        reminders = "Off"
+    else:
+        reminders = f"Sent {int(settings.reminder.total_seconds() // 3600)}h before each release"
+
+    embed.add_field(name="⏳ Duration", value=f"{settings.weeks} weeks", inline=True)
+    embed.add_field(name="⌚ Release time", value=settings.release_time.strftime("%H:%M"), inline=True)
+    embed.add_field(name="📢 Channel", value=f"<#{WOPC_CHANNEL_ID}>", inline=True)
+    embed.add_field(name="📅 Current schedule", value=schedule, inline=False)
+    embed.add_field(name="🔔 Reminders", value=reminders, inline=False)
 
 class ConfirmView(nextcord.ui.View):
     def __init__(self, interaction: nextcord.Interaction, timeout: float = 120):
@@ -88,7 +103,7 @@ class Admin(Cog):
             max_length=5,
         ),
     ):
-        if load_comp().active:
+        if settings.active:
             await interaction.send("Only 1 comp can run at a time!", ephemeral=True)
             return
 
@@ -108,6 +123,8 @@ class Admin(Cog):
             color=nextcord.Color.random(),
         )
         embed.add_field(name="👀 Start date", value=start.strftime("%d/%m/%Y"), inline=True)
+        add_settings_fields(settings=settings, embed=embed)
+        embed.set_footer(text=f"You can edit these settings by using /command blah blah. This will change all future comps")
 
         view = ConfirmView(interaction)
 
@@ -125,34 +142,17 @@ class Admin(Cog):
             )
             return
 
-        # Check that a different comp hasn't just begin
-        comp = load_comp()
-        if comp.active:
+        # Check that a different comp hadn't just begun
+        if not settings.start(name, start):
             await interaction.edit_original_message(
                 content="Another comp has already started!", embed=None, view=None
             )
             return
 
-        save_comp(replace(comp, name=name, start_date=start))
+        embed.title = f"✅ The {name} WOPC is setup!"
 
         # Setup tasks loop
-        days = {d: p for d, p in comp.schedule.items() if p}
-        schedule = f"{len(days)} puzzle days per week:\n" + "\n".join(
-            f"**{d}:** {' or '.join(p)}" for d, p in days.items()
-        )
 
-        if comp.reminder is None:
-            reminders = "Off"
-        else:
-            reminders = f"Sent {int(comp.reminder.total_seconds() // 3600)}h before each release"
-
-        embed.title = f"✅ The {name} WOPC is setup!"
-        embed.add_field(name="⏳ Duration", value=f"{comp.weeks} weeks", inline=True)
-        embed.add_field(name="⌚ Release time", value=comp.release_time.strftime("%H:%M"), inline=True)
-        embed.add_field(name="📢 Channel", value=f"<#{WOPC_CHANNEL_ID}>", inline=True)
-        embed.add_field(name="📅 Current schedule", value=schedule, inline=False)
-        embed.add_field(name="🔔 Reminders", value=reminders, inline=False)
-        embed.set_footer(text=f"You can edit these defaults by using /command blah blah. This will change all future comps")
         await interaction.edit_original_message(embed=embed, view=None)
 
     # ---------- end comp ----------
@@ -162,7 +162,7 @@ class Admin(Cog):
         self,
         interaction: nextcord.Interaction
     ):
-        if not clear_comp(load_comp()):
+        if not settings.end():
             await interaction.send("No comp to end!", ephemeral=True)
             return
         # self.schedule_reminder(None)
@@ -172,29 +172,21 @@ class Admin(Cog):
     @nextcord.slash_command(name="comp_details", description="Get comp details")
     # @commands.has_role(EXEC_ID)
     async def comp_details(self, interaction: nextcord.Interaction):
-        comp = load_comp()
-        if not comp.active:
+        if not settings.active:
             await interaction.send("No comp running right now!", ephemeral=True)
             return
 
-        week = comp.week()
-        status = f"Week {week} of {comp.weeks}" if week else "Not running (not started or finished)"
+        week = settings.week()
+        status = f"Week {week} of {settings.weeks}" if week else "Not running (not started or finished)"
 
-        if comp.reminder is None:
-            reminder_text = "Off"
-        else:
-            hours = int(comp.reminder.total_seconds() // 3600)
-            reminder_text = f"{hours}h before each release"
 
         embed = nextcord.Embed(
-            title=f"🏆 {comp.name} WOPC",
+            title=f"🏆 Comp {settings.name}",
             color=nextcord.Color.random(),
         )
-        embed.add_field(name="🟢 Starts", value=comp.start_date.strftime("%d/%m/%Y"), inline=True)
-        embed.add_field(name="🔴 Ends", value=comp.end_date.strftime("%d/%m/%Y"), inline=True)
-        embed.add_field(name="📢 Channel", value=f"<#{WOPC_CHANNEL_ID}>", inline=True)
-        embed.add_field(name="🕔 Release time", value=comp.release_time.strftime("%H:%M"), inline=True)
-        embed.add_field(name="🔔 Alert", value=reminder_text, inline=True)
+        embed.add_field(name="🟢 Start date", value=settings.start_date.strftime("%d/%m/%Y"), inline=True)
+        embed.add_field(name="🔴 End date", value=settings.end_date.strftime("%d/%m/%Y"), inline=True)
+        add_settings_fields(settings=settings, embed=embed)
         embed.set_footer(text=status)
         await interaction.send(embed=embed)
 
@@ -215,7 +207,6 @@ class Admin(Cog):
         ),
         puzzle_type: str = nextcord.SlashOption(
             description="The type of puzzle",
-            choices=PUZZLE_TYPES
         ),
         author: str = nextcord.SlashOption(
             description="Author of puzzle"
@@ -231,19 +222,17 @@ class Admin(Cog):
             default=None
         ),
     ):
-
-        comp = load_comp()
-        if not comp.active:
+        if not settings.active:
             await interaction.send("No comp running! Start a comp to add puzzles", ephemeral=True)
             return
 
-        if week < 1 or week > comp.weeks:
+        if week < 1 or week > settings.weeks:
             await interaction.send("Week value out of range for comp!", ephemeral=True)
             return
             # week = max(comp.week(), 1)
 
         await interaction.response.defer()
-        puzzle_id = f"{comp.name}_W{week}_{puzzle_type}"
+        puzzle_id = f"{settings.name}_W{week}_{puzzle_type}"
         # print("Exec wants to make puzzle", interaction, image, type)
         # await interaction.send("foo")
 
