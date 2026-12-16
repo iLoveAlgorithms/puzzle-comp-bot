@@ -6,6 +6,7 @@ from nextcord.ext.commands import Cog
 
 from src.helpers.settings import Settings
 from src.repos.puzzle import PuzzleRepo
+from src.views.confirm import ConfirmView
 
 TZ = ZoneInfo("Australia/Sydney")
 DATE_FORMAT = "%d/%m/%Y"
@@ -30,37 +31,6 @@ def add_settings_fields(settings: Settings, embed: nextcord.Embed) -> None:
     embed.add_field(name="📢 Channel", value=f"<#{settings.channel_id}>", inline=True)
     embed.add_field(name="🔔 Reminders", value=reminders, inline=True)
     embed.add_field(name="📅 Current schedule", value=schedule, inline=False)
-
-class ConfirmView(nextcord.ui.View):
-    def __init__(self, interaction: nextcord.Interaction, timeout: float = 120):
-        super().__init__(timeout=timeout)
-        self.interaction = interaction
-        self.value: bool | None = None
-    
-    async def interaction_check(self, presser: nextcord.Interaction) -> bool:
-        if presser.user.id != self.interaction.user.id:
-            await presser.send("Only user who ran can respond", ephemeral=True)
-            return False
-        return True
-
-    @nextcord.ui.button(label="Accept", style=nextcord.ButtonStyle.green)
-    async def accept(self, _b: nextcord.ui.Button, interaction: nextcord.Interaction):
-        self.value = True
-        await interaction.response.defer()
-        self.stop()
-
-    @nextcord.ui.button(label="Cancel", style=nextcord.ButtonStyle.red)
-    async def cancel(self, _b: nextcord.ui.Button, interaction: nextcord.Interaction):
-        self.value = False
-        await interaction.response.defer()
-        self.stop()
-
-    async def on_timeout(self):
-        await self.interaction.edit_original_message(
-            content="Command timed out! No action performed",
-            embed=None,
-            view=None,
-        )
 
 class Admin(Cog):
     def __init__(self, bot):
@@ -261,7 +231,7 @@ class Admin(Cog):
     # async def add_ac(self, interaction: nextcord.Interaction, current: str):
     #     await self._puzzle_types(interaction, current)
 
-# ---------- delete puzzle ----------
+    # ---------- delete puzzle ----------
     @nextcord.slash_command(name="delete_puzzle", description="Delete future puzzle from comp")
     # @commands.has_role(EXEC_ID)
     async def delete_puzzle(
@@ -305,8 +275,6 @@ class Admin(Cog):
     # @delete_puzzle.on_autocomplete("puzzle_type")
     # async def delete_ac(self, interaction: nextcord.Interaction, current: str):
     #     await self._puzzle_types(interaction, current)
-
-    
 
 def setup(bot):
     bot.add_cog(Admin(bot))
