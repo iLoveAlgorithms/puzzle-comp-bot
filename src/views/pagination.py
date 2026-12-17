@@ -12,7 +12,7 @@ class PaginationView(nextcord.ui.View):
         self.prev.disabled = self.page_num == 0
         self.next.disabled = self.page_num == len(self.pages) - 1
 
-    async def refresh(self, interaction: nextcord.Interaction):
+    async def update_page(self, interaction: nextcord.Interaction):
         self.update_widget()
         await interaction.response.edit_message(
             embed=self.pages[self.page_num], view=self
@@ -21,10 +21,10 @@ class PaginationView(nextcord.ui.View):
     @nextcord.ui.button(label="<", style=nextcord.ButtonStyle.secondary)
     async def prev(self, _b: nextcord.ui.Button, interaction: nextcord.Interaction):
         self.page_num -= 1
-        await self.refresh(interaction)
+        await self.update_page(interaction)
 
     @nextcord.ui.button(label=">", style=nextcord.ButtonStyle.secondary)
     async def next(self, _b: nextcord.ui.Button, interaction: nextcord.Interaction):
         self.page_num += 1
-        await self.refresh(interaction)
+        await self.update_page(interaction)
 

@@ -20,15 +20,14 @@ class ListFilterView(PaginationView):
 
         super().__init__(self.build_pages(puzzles))
 
-    def filtered(self):
-        return [
-            p for p in self.puzzles
-            if (self.week == ALL or str(p.week) == self.week)
-            and (self.type == ALL or str(p.type) == self.type)
-        ]
+
+    def update_widget(self):
+        super().update_widget()
+        self.week_select.options = self.options(self.weeks, self.week)
+        self.type_select.options = self.options(self.types, self.type)
 
     def options(self, items, selected):
-        opts = [nextcord.SelectOption(label="All", value=ALL, default=(selected == ALL))]
+        opts = [nextcord.SelectOption(label="All", value=ALL)]
         for item in items[:MAX_OPTIONS - 1]:
             opts.append(
                 nextcord.SelectOption(
@@ -36,22 +35,21 @@ class ListFilterView(PaginationView):
                     value=str(item),
                     default=(selected == str(item)),
                 )
-
             )
         return opts
-
-    def update_widget(self):
-        super().update_widget()
-        self.week_select.options = self.options(self.weeks, self.week)
-        self.type_select.options = self.options(self.types, self.type)
-
+    
+    def filtered(self):
+        return [
+            p for p in self.puzzles
+            if (self.week == ALL or str(p.week) == self.week)
+            and (self.type == ALL or str(p.type) == self.type)
+        ]
 
     async def apply_filters(self, interaction):
         self.pages = self.build_pages(self.filtered())
         self.page_num = 0
-        await self.refresh(interaction)
+        await self.update_page(interaction)
 
-    
     def release_emoji(self, puzz):
         now = datetime.now(TZ)
         if puzz.release_time < now:
@@ -70,7 +68,6 @@ class ListFilterView(PaginationView):
 
         num_pages = (len(puzzles) + PUZZLES_PER_PAGE - 1) // PUZZLES_PER_PAGE
         pages = []
-
         for page_num in range(num_pages):
             start = page_num * PUZZLES_PER_PAGE
             ids, answers, times = [], [], []
