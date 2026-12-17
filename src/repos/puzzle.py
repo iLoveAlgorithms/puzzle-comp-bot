@@ -83,7 +83,6 @@ class PuzzleRepo:
 
         rows = await self.db.records(
             f"""
-            SELECT
             SELECT puzzle_id, image_url, answer, author, link, release_time, released
             FROM Puzzles
             {where}

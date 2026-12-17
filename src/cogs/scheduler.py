@@ -32,7 +32,7 @@ class Scheduler(Cog):
             channel = self.bot.get_channel(int(self.settings.channel_id))
             if channel is None:
                 return
-            for puzzle in await self.puzzles.get_scheduled():
+            for puzzle in await self.puzzles.get_releases():
                 if not puzzle.puzzle_id.startswith(f"W{self.settings.week()}_"):
                     continue
 

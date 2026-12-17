@@ -267,14 +267,70 @@ class Admin(Cog):
     #     await self._puzzle_types(interaction, current)
 
     # ---------- list puzzle ----------
-    @nextcord.slash_command(name="list_puzzles", description="Delete future puzzle from comp")
+    @nextcord.slash_command(name="list_puzzles", description="Lists all puzzles in comp")
     async def list_puzzles(
         self,
         interaction: nextcord.Interaction,
         week: int = nextcord.SlashOption(default=None),
         puzzle_type: str =nextcord.SlashOption(description="The type of puzzle", default=None),
     ):
-        print("LIST", interaction)
+        PUZZLES_PER_PAGE = 10
+        puzzles = await self.puzzles.list_puzzles(week, puzzle_type)
+        num_puzzles = len(puzzles)
+        if len(num_puzzles) == 0:
+            await interaction.followup.send(f"No puzzles fit the criteria!")
+            return
+
+        num_pages = (num_puzzles + PUZZLES_PER_PAGE - 1) // PUZZLES_PER_PAGE
+
+        puzzle_pages = [
+            nextcord.embed(
+                title="Puzzles",
+                description="All puzzles",
+                color=nextcord.Color.random(),
+            ) for _ in range(num_pages)
+        ]
+        puzzle_text = [("", "", "") for _ in range(num_pages)]
+
+        for i, puz in enumerate(puzzles.values):
+            puzzle_id, image_url, answer, author, link, release_time, released = puz
+
+            id_str, ans_str, release_str = puzzle_text[ i // PUZZLES_PER_PAGE]
+
+            id_str += f"[{puzzle_id} by by {author}]({image_url})"
+            if link is not None:
+                id_str += f" [Interactive link:]({link})"
+            id_str += "\n"
+
+            ans_str += answer
+
+            ESC = "\u001b"
+            RED, YELLOW, GREEN, GRAY  = f"{ESC}[31m", f"{ESC}[33m", f"{ESC}[32m", f"{ESC}[30m"
+
+            now = datetime.now(TZ)
+            if release_time < now and not released:
+                release_str += f"{RED}"
+            elif release_time < now and not released:
+                release_str += f"{GRAY}"
+            elif release_time < now + self.settings.reminder:
+                release_str += f"{YELLOW}"
+            else:
+                release_str += f"{GREEN}"
+            
+            release_str += {release_time.strftime(DATETIME_FORMAT)}
+
+            puzzle_text[ i // PUZZLES_PER_PAGE] = (id_str, ans_str, release_str)
+
+        for page_num, page in enumerate(puzzle_pages):
+            page.add_field(name="Puzzle", value = puzzle_text[page_num][0])
+            page.add_field(name="Answer", value = puzzle_text[page_num][1])
+            page.add_field(name="Release time", value = puzzle_text[page_num][2])
+
+        await interaction.followup.send(
+            embed=puzzle_pages[0], view=(puzzle_pages)
+        )
+
+        
         
 def setup(bot):
     bot.add_cog(Admin(bot))
