@@ -61,31 +61,11 @@ class PuzzleRepo:
         )
         return Puzzle(*row) if row else None
 
-    async def list_puzzles(
-        self,
-        week: int | None = None,
-        type: str | None = None
-    ) -> list[Puzzle]:
-        conditions: list[str] = []
-        params: list = []
-
-        week_condition = "regexp_replace(puzzle_id, 'w(\d+)_.*%', '\1')"
-        if week is not None:
-            conditions.append(f"{week_condition} = %s")
-            params.append(str(week))
-
-        type_condition = "regexp_replace(puzzle_id, 'w\d+_', '')"
-        if type is not None:
-            conditions.append(f"{type_condition} = %s")
-            params.append(type)
-
-        where = f"WHERE {' AND '.join(conditions)}" if conditions else ""
-
+    async def get_puzzles(self) -> list[Puzzle]:
         rows = await self.db.records(
             f"""
             SELECT puzzle_id, image_url, answer, author, link, release_time, released
             FROM Puzzles
-            {where}
             ORDER by release_time
             """
         )

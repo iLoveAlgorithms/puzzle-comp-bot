@@ -6,7 +6,7 @@ from nextcord.ext.commands import Cog
 
 from src.settings.settings import Settings
 from src.repos.puzzle import PuzzleRepo
-from src.views.confirm import ConfirmView
+from src.views import ConfirmView, PaginationView
 
 TZ = ZoneInfo("Australia/Sydney")
 DATE_FORMAT = "%d/%m/%Y"
@@ -68,11 +68,18 @@ class Admin(Cog):
 
         now = datetime.now(TZ).date()
         try:
-            start = datetime.strptime(f"{start_date}/{now.year}", "%d/%m/%Y").date()
+            start = datetime.strptime(f"{start_date}/{now.year}", DATE_FORMAT).date()
             if start < now:
                 start = start.replace(year=now.year + 1)
         except ValueError:
             await interaction.send("Invalid start date!", ephemeral=True,)
+            return
+        if start.weekday() != 0:
+            await interaction.send(
+                f"You chose {start.strftime('%A')} {start.strftime(DATE_FORMAT)}"
+                "Start date MUST be a monday (for now)!",
+                ephemeral=True,
+            )
             return
 
         name = f"{start.year} {name}"
@@ -145,12 +152,12 @@ class Admin(Cog):
         )
         embed.add_field(
             name="🟢 Start date",
-            value=self.settings.start_date.strftime("%d/%m/%Y"),
+            value=self.settings.start_date.strftime(DATE_FORMAT),
             inline=True
         )
         embed.add_field(
             name="🔴 End date",
-            value=self.settings.end_date.strftime("%d/%m/%Y"),
+            value=self.settings.end_date.strftime(DATE_FORMAT),
             inline=True
         )
         add_settings_fields(settings=self.settings, embed=embed)
@@ -271,66 +278,57 @@ class Admin(Cog):
     async def list_puzzles(
         self,
         interaction: nextcord.Interaction,
-        week: int = nextcord.SlashOption(default=None),
-        puzzle_type: str =nextcord.SlashOption(description="The type of puzzle", default=None),
     ):
+        await interaction.response.defer()
+
         PUZZLES_PER_PAGE = 10
-        puzzles = await self.puzzles.list_puzzles(week, puzzle_type)
+        puzzles = await self.puzzles.get_puzzles()
         num_puzzles = len(puzzles)
-        if len(num_puzzles) == 0:
+        if num_puzzles == 0:
             await interaction.followup.send(f"No puzzles fit the criteria!")
             return
 
         num_pages = (num_puzzles + PUZZLES_PER_PAGE - 1) // PUZZLES_PER_PAGE
 
-        puzzle_pages = [
-            nextcord.embed(
+        puzzle_pages = []
+        now = datetime.now(TZ)
+
+        def release_emoji(puzz, now):
+            if puzz.release_time < now:
+                return ":white_check_mark:" if puzz.released else ":rotating_light:"
+            if self.settings.reminder is not None and puzz.release_time < now + self.settings.reminder:
+                return ":warning:"
+            return ":alarm_clock:"
+
+        for page_num in range(num_pages):
+            start = page_num * PUZZLES_PER_PAGE
+            chunk = puzzles[start: start + PUZZLES_PER_PAGE]
+            ids, answers, times = [], [], []
+
+            for puzz in chunk:
+                if puzz.link:
+                    ids.append(f"[{puzz.puzzle_id}]({puzz.image_url}) by {puzz.author}"
+                     f" - [link :pencil:]({puzz.link})")
+                else:
+                    ids.append(f"[{puzz.puzzle_id}]({puzz.image_url}) by {puzz.author}")
+                answers.append(puzz.answer)
+
+                times.append(f"{release_emoji(puzz, now)} <t:{int(puzz.release_time.timestamp())}:f>")
+        
+            embed = nextcord.Embed(
                 title="Puzzles",
                 description="All puzzles",
-                color=nextcord.Color.random(),
-            ) for _ in range(num_pages)
-        ]
-        puzzle_text = [("", "", "") for _ in range(num_pages)]
-
-        for i, puz in enumerate(puzzles.values):
-            puzzle_id, image_url, answer, author, link, release_time, released = puz
-
-            id_str, ans_str, release_str = puzzle_text[ i // PUZZLES_PER_PAGE]
-
-            id_str += f"[{puzzle_id} by by {author}]({image_url})"
-            if link is not None:
-                id_str += f" [Interactive link:]({link})"
-            id_str += "\n"
-
-            ans_str += answer
-
-            ESC = "\u001b"
-            RED, YELLOW, GREEN, GRAY  = f"{ESC}[31m", f"{ESC}[33m", f"{ESC}[32m", f"{ESC}[30m"
-
-            now = datetime.now(TZ)
-            if release_time < now and not released:
-                release_str += f"{RED}"
-            elif release_time < now and not released:
-                release_str += f"{GRAY}"
-            elif release_time < now + self.settings.reminder:
-                release_str += f"{YELLOW}"
-            else:
-                release_str += f"{GREEN}"
-            
-            release_str += {release_time.strftime(DATETIME_FORMAT)}
-
-            puzzle_text[ i // PUZZLES_PER_PAGE] = (id_str, ans_str, release_str)
-
-        for page_num, page in enumerate(puzzle_pages):
-            page.add_field(name="Puzzle", value = puzzle_text[page_num][0])
-            page.add_field(name="Answer", value = puzzle_text[page_num][1])
-            page.add_field(name="Release time", value = puzzle_text[page_num][2])
+                color=nextcord.Color.random()
+            )
+            embed.add_field(name="Puzzle", value="\n".join(ids))
+            embed.add_field(name="Answer", value="\n".join(answers))
+            embed.add_field(name="Release time", value="\n".join(times))
+            embed.set_footer(text=f"Page {page_num + 1} of {num_pages}")
+            puzzle_pages.append(embed)
 
         await interaction.followup.send(
-            embed=puzzle_pages[0], view=(puzzle_pages)
+            embed=puzzle_pages[0], view=PaginationView(puzzle_pages)
         )
 
-        
-        
 def setup(bot):
     bot.add_cog(Admin(bot))

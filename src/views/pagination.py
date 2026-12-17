@@ -7,7 +7,7 @@ class PaginationView(nextcord.ui.View):
         self.page_num = 0
         self.pages = pages
         self.prev.disabled = True
-        self.next.disabled = False
+        self.next.disabled = self.page_num == len(self.pages) - 1
 
     def toggle_buttons(self):
         self.prev.disabled = self.page_num == 0
@@ -21,7 +21,7 @@ class PaginationView(nextcord.ui.View):
         self.toggle_buttons()
 
         await interaction.followup.edit_message(
-            message_id=interaction.message.id, embed=self.pages[self.page_num]
+            message_id=interaction.message.id, embed=self.pages[self.page_num], view=self
         )
 
     @nextcord.ui.button(label=">", style=nextcord.ButtonStyle.secondary)
@@ -31,5 +31,5 @@ class PaginationView(nextcord.ui.View):
         self.toggle_buttons()
 
         await interaction.followup.edit_message(
-            message_id=interaction.message.id, embed=self.pages[self.page_num]
+            message_id=interaction.message.id, embed=self.pages[self.page_num], view=self
         )
