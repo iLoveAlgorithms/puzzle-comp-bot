@@ -4,7 +4,7 @@ from zoneinfo import ZoneInfo
 import nextcord
 from nextcord.ext.commands import Cog
 
-from src.helpers.settings import Settings
+from src.settings.settings import Settings
 from src.repos.puzzle import PuzzleRepo
 from src.views.confirm import ConfirmView
 
@@ -172,18 +172,10 @@ class Admin(Cog):
     async def add_puzzle(
         self,
         interaction: nextcord.Interaction,
-        image: str = nextcord.SlashOption(
-            description="URL to the image of the puzzle"
-        ),
-        answer: str = nextcord.SlashOption(
-            description="The answer to the puzzle"
-        ),
-        puzzle_type: str = nextcord.SlashOption(
-            description="The type of puzzle",
-        ),
-        author: str = nextcord.SlashOption(
-            description="Author of puzzle"
-        ),
+        image: str = nextcord.SlashOption(description="URL to the image of the puzzle"),
+        answer: str = nextcord.SlashOption(description="The answer to the puzzle"),
+        puzzle_type: str = nextcord.SlashOption(description="The type of puzzle"),
+        author: str = nextcord.SlashOption(description="Author of puzzle"),
         week: int = nextcord.SlashOption(
             description="The week this puzzle will be scheduled for",
             # default=settings.week,
@@ -242,9 +234,7 @@ class Admin(Cog):
             min_value=1,
             max_value=52,
         ),
-        puzzle_type: str = nextcord.SlashOption(
-            description="The type of puzzle",
-        ),
+        puzzle_type: str = nextcord.SlashOption(description="The type of puzzle"),
     ):
         if not self.settings.is_setup:
             await interaction.send("No comp running! No puzzles to delete", ephemeral=True)
@@ -276,5 +266,15 @@ class Admin(Cog):
     # async def delete_ac(self, interaction: nextcord.Interaction, current: str):
     #     await self._puzzle_types(interaction, current)
 
+    # ---------- list puzzle ----------
+    @nextcord.slash_command(name="list_puzzles", description="Delete future puzzle from comp")
+    async def list_puzzles(
+        self,
+        interaction: nextcord.Interaction,
+        week: int = nextcord.SlashOption(default=None),
+        puzzle_type: str =nextcord.SlashOption(description="The type of puzzle", default=None),
+    ):
+        print("LIST", interaction)
+        
 def setup(bot):
     bot.add_cog(Admin(bot))

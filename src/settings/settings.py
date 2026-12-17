@@ -6,7 +6,7 @@ from datetime import date, datetime, time, timedelta
 from typing import Any, ClassVar
 from zoneinfo import ZoneInfo
 
-SETTINGS_PATH = Path("settings.json")
+SETTINGS_PATH = Path("src/settings/settings.json")
 TZ = ZoneInfo("Australia/Sydney")
 DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 

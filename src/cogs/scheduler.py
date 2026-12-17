@@ -3,7 +3,7 @@ import traceback
 from nextcord.ext import tasks
 from nextcord.ext.commands import Cog
 
-from src.helpers.settings import Settings
+from src.settings.settings import Settings
 from src.repos.puzzle import PuzzleRepo
 
 

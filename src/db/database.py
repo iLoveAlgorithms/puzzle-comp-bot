@@ -1,6 +1,6 @@
 from psycopg_pool import AsyncConnectionPool
 
-from src.helpers.config import config
+from src.config import config
 
 DATABASE_URL = config["DATABASE_URL"]
 
