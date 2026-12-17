@@ -6,7 +6,7 @@ from nextcord.ext.commands import Cog
 
 from src.settings.settings import Settings
 from src.repos.puzzle import PuzzleRepo
-from src.views import ConfirmView, PaginationView
+from src.views import ConfirmView, ListFilterView
 
 TZ = ZoneInfo("Australia/Sydney")
 DATE_FORMAT = "%d/%m/%Y"
@@ -281,54 +281,13 @@ class Admin(Cog):
     ):
         await interaction.response.defer()
 
-        PUZZLES_PER_PAGE = 10
         puzzles = await self.puzzles.get_puzzles()
-        num_puzzles = len(puzzles)
-        if num_puzzles == 0:
-            await interaction.followup.send(f"No puzzles fit the criteria!")
+        if not puzzles:
+            await interaction.followup.send("No puzzles available!")
             return
 
-        num_pages = (num_puzzles + PUZZLES_PER_PAGE - 1) // PUZZLES_PER_PAGE
-
-        puzzle_pages = []
-        now = datetime.now(TZ)
-
-        def release_emoji(puzz, now):
-            if puzz.release_time < now:
-                return ":white_check_mark:" if puzz.released else ":rotating_light:"
-            if self.settings.reminder is not None and puzz.release_time < now + self.settings.reminder:
-                return ":warning:"
-            return ":alarm_clock:"
-
-        for page_num in range(num_pages):
-            start = page_num * PUZZLES_PER_PAGE
-            chunk = puzzles[start: start + PUZZLES_PER_PAGE]
-            ids, answers, times = [], [], []
-
-            for puzz in chunk:
-                if puzz.link:
-                    ids.append(f"[{puzz.puzzle_id}]({puzz.image_url}) by {puzz.author}"
-                     f" - [link :pencil:]({puzz.link})")
-                else:
-                    ids.append(f"[{puzz.puzzle_id}]({puzz.image_url}) by {puzz.author}")
-                answers.append(puzz.answer)
-
-                times.append(f"{release_emoji(puzz, now)} <t:{int(puzz.release_time.timestamp())}:f>")
-        
-            embed = nextcord.Embed(
-                title="Puzzles",
-                description="All puzzles",
-                color=nextcord.Color.random()
-            )
-            embed.add_field(name="Puzzle", value="\n".join(ids))
-            embed.add_field(name="Answer", value="\n".join(answers))
-            embed.add_field(name="Release time", value="\n".join(times))
-            embed.set_footer(text=f"Page {page_num + 1} of {num_pages}")
-            puzzle_pages.append(embed)
-
-        await interaction.followup.send(
-            embed=puzzle_pages[0], view=PaginationView(puzzle_pages)
-        )
+        view = ListFilterView(puzzles)
+        await interaction.followup.send(embed=view.pages[0], view=view)
 
 def setup(bot):
     bot.add_cog(Admin(bot))
