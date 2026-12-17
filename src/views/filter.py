@@ -95,12 +95,12 @@ class ListFilterView(PaginationView):
 
         return pages
 
-    @nextcord.ui.string_select(placeholder="Filter by week", custom_id="week")
+    @nextcord.ui.string_select(placeholder="Filter by week", custom_id="week", row=0)
     async def week_select(self, select: nextcord.ui.StringSelect, interaction: nextcord.Interaction):
         self.week = select.values[0]
         await self.apply_filters(interaction)
 
-    @nextcord.ui.string_select(placeholder="Filter by puzzle type", custom_id="type")
+    @nextcord.ui.string_select(placeholder="Filter by puzzle type", custom_id="type", row=1)
     async def type_select(self, select: nextcord.ui.StringSelect, interaction: nextcord.Interaction):
         self.type = select.values[0]
         await self.apply_filters(interaction)
