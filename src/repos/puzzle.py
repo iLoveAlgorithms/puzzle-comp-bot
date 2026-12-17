@@ -18,7 +18,7 @@ class Puzzle:
     released: bool = False
 
     @property
-    def release_week(self) -> int:
+    def week(self) -> int:
         return int(self.puzzle_id.split('_', 1)[0][1:])
 
     @property
@@ -92,6 +92,14 @@ class PuzzleRepo:
             puzzle_id
         )
 
+    async def update_release(self, puzzle_id: str, release_time: datetime):
+        await self.db.execute(
+            """
+            UPDATE Puzzles
+            SET release_time = %s
+            WHERE puzzle_id = %s
+            """, release_time, puzzle_id
+        )
 
     async def delete_puzzle(self, puzzle_id: str) -> None:
         await self.db.execute(
