@@ -59,7 +59,7 @@ class Admin(Cog):
     ):
         if self.settings.is_setup:
             await interaction.response.send_message(
-                "Only 1 comp can run at a time! End comp to start new comp.",
+                "Only 1 comp can run at a time!",
                 ephemeral=True
             )
             return
@@ -153,11 +153,6 @@ class Admin(Cog):
 
     # TODO: MAKE COMMANDS TO EDIT SETTINGS
     # IN THAT MODAL, ALSO SUPPORT MORE PUZZLE TYPES AND SCHEDULES
-
-    # # ---------- Helper function for autocomplete ----------
-    # async def _types(self, interaction: discord.Interaction, current: str):
-    #     types = [t for t in self.settings.types if current.lower() in t.lower()]
-    #     await interaction.response.send_autocomplete(types[:25])
     
     # ---------- add puzzle ----------
     @app_commands.command(name="add_puzzle", description="Add puzzle to comp")
@@ -254,10 +249,10 @@ class Admin(Cog):
             await interaction.followup.send("No puzzles available!")
             return
 
-        await interaction.followup.send(content=f"{' '.join(puzzles)}")
+        await interaction.followup.send(content=f"{' '.join(f'{p.puzzle_id} {p.answer} <t:{int(p.release_time.timestamp())}:f>' for p in puzzles) }")
 
         # view = ListFilterView(puzzles)
-        # await interaction.followup.send(embed=view.pages[0], view=view)
+        # await interaction.followup.send(view=view)
 
     # ---------- reschedule puzzle ----------
     @app_commands.command(name="reschedule_puzzle", description="Reschedules a puzzle release")
@@ -305,10 +300,10 @@ class Admin(Cog):
             return
         
         if new_time <= datetime.now(TZ):
-            await interaction.response.send_message("New time must be in the future!")
+            await interaction.followup.send("New time must be in the future!")
             return
         if new_time == puzzle.release_time:
-            await interaction.response.send_message("No modification to time given!")
+            await interaction.followup.send("No modification to time given!")
             return
         if puzzle.week != self.settings.week(new_time.date()):
             await interaction.followup.send(f"You can (for now) only change to sometime in the same week!")
@@ -332,7 +327,7 @@ class Admin(Cog):
             await view.message.edit(content="Couldn't find announcement channel!")
             return
         await channel.send(f"Week {week}'s {type} has been rescheduled to release at <t:{ts}:f>!")
-        await view.edit(content=f"Notification of reschedule sent!", view=None)
+        await view.message.edit(content=f"Notification of reschedule sent!", view=None)
 
         ### TODO: OPTION TO WRITE A LITTLE MESSAGE
 
