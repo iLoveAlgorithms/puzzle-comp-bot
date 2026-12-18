@@ -1,11 +1,15 @@
 import traceback
 
-from nextcord.ext import tasks
-from nextcord.ext.commands import Cog
+from discord.ext import tasks
+from discord.ext.commands import Cog
+
+from datetime import datetime, time
+from zoneinfo import ZoneInfo
 
 from src.settings.settings import Settings
 from src.repos.puzzle import PuzzleRepo
 
+TZ = ZoneInfo("Australia/Sydney")
 
 class Scheduler(Cog):
     def __init__(self, bot):
@@ -13,15 +17,21 @@ class Scheduler(Cog):
         self.settings = bot.settings
         self.puzzles = PuzzleRepo(bot.db)
 
-    @Cog.listener()
-    async def on_ready(self):
-        print("Scheduler ready!!")
-
-        if not self.release_puzzles.is_running():
-            self.release_puzzles.start()
+    async def cog_load(self):
+        self.release_puzzles.start()
 
     def cog_unload(self):
         self.release_puzzles.cancel()
+
+    def release_message(self, puzzle):
+        return (
+            f"## WEEK {puzzle.week} {puzzle.type}\n"
+            "**NO SPOILERS PLEASE**\n"
+            f'Submit your answer by dming bot "guess {puzzle.puzzle_id} {{youranswer}}"\n'
+            "You can ask for hints once top 5 has been taken - you will be notified!\n"
+            "TODO: POINTS SYSTEM\n"
+            "-----\n"
+        )
 
     # ---------- Release puzzles ----------
     @tasks.loop(minutes=1)
@@ -36,18 +46,10 @@ class Scheduler(Cog):
                 if not puzzle.puzzle_id.startswith(f"W{self.settings.week()}_"):
                     continue
 
-                msg = (
-                    f"## NO SPOILERS PLEASE\n"
-                    f"Submit your answer by dming bot with "
-                    f"\"guess {puzzle.puzzle_id} " "{youranswer}" f"\"\n"
-                    f"You can ask for hints once top 5's taken;\n"
-                    f"there'll be a message letting you know when!\n"
-                    f"TODO: POINTS SYSTEM\n"
-                    f"-----\n"
-                    f"{puzzle.image_url}"
-                )
+                msg = self.release_message(puzzle)
 
                 await channel.send(msg)
+                await channel.send(puzzle.image_url)
                 await self.puzzles.mark_released(puzzle.puzzle_id)
         except Exception:
             traceback.print_exc()
@@ -60,12 +62,12 @@ class Scheduler(Cog):
     # @tasks.loop(time=time(hour=17, minute=0, tzinfo=TZ))
     # async def reminder(self):
     #     today = datetime.now(TZ).date()
-    #     tag = make_tag_from_date_week_yr_etc.
-    #     puzzles = get_puzzle()
+    #     # tag = make_tag_from_date_week_yr_etc.
+    #     # puzzles = get_puzzle()
     
-    # @daily_reminder.before_loop
+    # @reminder.before_loop
     # async def before_daily_reminder(self):
     #     await self.bot.wait_until_ready()
 
-def setup(bot):
-    bot.add_cog(Scheduler(bot))
+async def setup(bot):
+    await bot.add_cog(Scheduler(bot))

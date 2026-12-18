@@ -1,8 +1,10 @@
-from datetime import date, datetime, time, timedelta
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
+from typing import Optional
 
-import nextcord
-from nextcord.ext.commands import Cog
+import discord
+from discord import app_commands
+from discord.ext.commands import Cog
 
 from src.settings.settings import Settings
 from src.repos.puzzle import PuzzleRepo
@@ -12,7 +14,7 @@ TZ = ZoneInfo("Australia/Sydney")
 DATE_FORMAT = "%d/%m/%Y"
 DATETIME_FORMAT = "%d/%m/%Y %H:%M"
 
-def add_settings_fields(settings: Settings, embed: nextcord.Embed) -> None:
+def add_settings_fields(settings: Settings, embed: discord.Embed) -> None:
     days = {d: p for d, p in settings.schedule.items() if p}
     schedule = f"{len(days)} puzzle days per week:\n" + "\n".join(
         f"**{d}:** {' or '.join(p)}" for d, p in days.items()
@@ -43,25 +45,21 @@ class Admin(Cog):
         print("Admin ready!")
 
     # ---------- start comp ----------
-    @nextcord.slash_command(name="start_comp", description="Start a competition")
+    @app_commands.command(name="start_comp", description="Start a competition")
+    @app_commands.describe(
+        name="Just put the term the competition is running in (e.g. T3)",
+        start_date="Date of the first puzzle release. Must be a Monday. Format: DD/MM (e.g. 25/12)"
+    )
     # @commands.has_role(EXEC_ID)
     async def start_comp(
         self,
-        interaction: nextcord.Interaction,
-        name: str =nextcord.SlashOption(
-            description="Just put the term the competition is running in (e.g. T3)",
-            max_length=64,
-        ),
-        start_date: str = nextcord.SlashOption(
-            description="The date of the first puzzle release. Should be a Monday. "
-                        "Format: DD/MM (e.g. 25/12)",
-            min_length=3,
-            max_length=5,
-        ),
+        interaction: discord.Interaction,
+        name: app_commands.Range[str, 1, 64],
+        start_date: app_commands.Range[str, 3, 5],
     ):
         if self.settings.is_setup:
-            await interaction.send(
-                "Only 1 comp can run at a time! End comp to start new comp.",
+            await interaction.response.send_message(
+                "Only 1 comp can run at a time!",
                 ephemeral=True
             )
             return
@@ -72,20 +70,20 @@ class Admin(Cog):
             if start < now:
                 start = start.replace(year=now.year + 1)
         except ValueError:
-            await interaction.send("Invalid start date!", ephemeral=True,)
+            await interaction.response.send_message("Invalid start date!", ephemeral=True,)
             return
         if start.weekday() != 0:
-            await interaction.send(
-                f"You chose {start.strftime('%A')} {start.strftime(DATE_FORMAT)}"
-                "but start date MUST be a monday (for now)!",
+            await interaction.response.send_message(
+                f"You chose {start.strftime(DATE_FORMAT)} {start.strftime('%A')}, "
+                "but start date MUST be a monday!",
                 ephemeral=True,
             )
             return
 
         name = f"{start.year} {name}"
-        embed = nextcord.Embed(
+        embed = discord.Embed(
             title=f"Start comp {name}?",
-            color=nextcord.Color.random(),
+            color=discord.Color.random(),
         )
         end = start + timedelta(weeks=self.settings.weeks)
         embed.add_field(name="🟢 Start date", value=start.strftime(DATE_FORMAT), inline=True)
@@ -97,56 +95,46 @@ class Admin(Cog):
         )
 
         view = ConfirmView(interaction)
-        await interaction.send(embed=embed, view=view)
-        await view.wait()
+        choice = await view.prompt(embed=embed)
 
-        if view.value is None:
+        if choice is None:
             return
-
-        if not view.value:
-            await interaction.edit_original_message(
-                content="❌ Setup cancelled.", embed=None, view=None,
-            )
+        if not choice:
+            await view.message.edit(content="❌ Setup cancelled.", embed=None)
             return
 
         # Check that a different comp hadn't just begun
         if not self.settings.start(name, start):
-            await interaction.edit_original_message(
-                content="Another comp has already started!", embed=None, view=None
-            )
+            await view.message.edit(content="A comp has already started!", embed=None)
             return
 
         embed.title = f"✅ The {name} WOPC is setup!"
         embed.add_field(name="📍 Status", value=self.settings.status, inline=False)
-
         # Setup tasks loop
 
-        await interaction.edit_original_message(embed=embed, view=None)
+        await view.message.edit(embed=embed)
 
     # ---------- end comp ----------
-    @nextcord.slash_command(name="end_comp", description="End a running comp")
+    @app_commands.command(name="end_comp", description="End a running comp")
     # @commands.has_role(EXEC_ID)
-    async def end_comp(
-        self,
-        interaction: nextcord.Interaction
-    ):
+    async def end_comp(self, interaction: discord.Interaction):
         if not self.settings.end():
-            await interaction.send("No comp to end!", ephemeral=True)
+            await interaction.response.send_message("No comp to end!", ephemeral=True)
             return
         # self.schedule_reminder(None)
-        await interaction.send("Comp ended.")
+        await interaction.response.send_message("Comp ended.")
 
     # ---------- comp details ----------
-    @nextcord.slash_command(name="comp_details", description="Get comp details")
+    @app_commands.command(name="comp_details", description="Get comp details")
     # @commands.has_role(EXEC_ID)
-    async def comp_details(self, interaction: nextcord.Interaction):
+    async def comp_details(self, interaction: discord.Interaction):
         if not self.settings.is_setup:
-            await interaction.send("No comp running right now!", ephemeral=True)
+            await interaction.response.send_message("No comp running right now!", ephemeral=True)
             return
 
-        embed = nextcord.Embed(
+        embed = discord.Embed(
             title=f"🏆 Comp {self.settings.name}",
-            color=nextcord.Color.random(),
+            color=discord.Color.random(),
         )
         embed.add_field(
             name="🟢 Start date",
@@ -161,61 +149,55 @@ class Admin(Cog):
         add_settings_fields(settings=self.settings, embed=embed)
         embed.add_field(name="📍 Status", value=self.settings.status, inline=False)
         embed.set_footer(text="Edit comp settings by using /command.")
-        await interaction.send(embed=embed)
+        await interaction.response.send_message(embed=embed)
 
     # TODO: MAKE COMMANDS TO EDIT SETTINGS
     # IN THAT MODAL, ALSO SUPPORT MORE PUZZLE TYPES AND SCHEDULES
-
-    # # ---------- Helper function for autocomplete ----------
-    # async def _puzzle_types(self, interaction: nextcord.Interaction, current: str):
-    #     types = [t for t in self.settings.puzzle_types if current.lower() in t.lower()]
-    #     await interaction.response.send_autocomplete(types[:25])
     
     # ---------- add puzzle ----------
-    @nextcord.slash_command(name="add_puzzle", description="Add puzzle to comp")
+    @app_commands.command(name="add_puzzle", description="Add puzzle to comp")
+    @app_commands.describe(
+        image="URL to the image of the puzzle",
+        answer="The answer to the puzzle",
+        author="Author of the puzzle",
+        week="The week this puzzle is scheduled for",
+        link="Optional link to an interactive version",
+    )
     # @commands.has_role(EXEC_ID)
     async def add_puzzle(
         self,
-        interaction: nextcord.Interaction,
-        image: str = nextcord.SlashOption(description="URL to the image of the puzzle"),
-        answer: str = nextcord.SlashOption(description="The answer to the puzzle"),
-        puzzle_type: str = nextcord.SlashOption(description="The type of puzzle"),
-        author: str = nextcord.SlashOption(description="Author of puzzle"),
-        week: int = nextcord.SlashOption(
-            description="The week this puzzle will be scheduled for",
-            # default=settings.week,
-            min_value=1,
-            max_value=52,
-        ),
-        link: str = nextcord.SlashOption(
-            description="A link to an interactive version",
-            default=None
-        ),
+        interaction: discord.Interaction,
+        image: str,
+        answer: str,
+        type: str,
+        author: str,
+        week: app_commands.Range[int, 1, 52],
+        link: Optional[str] = None,
     ):
         if not self.settings.is_setup:
-            await interaction.send("No comp running! Start a comp to add puzzles", ephemeral=True)
+            await interaction.response.send_message("No comp running! Start a comp to add puzzles", ephemeral=True)
             return
 
         if week > self.settings.weeks:
-            await interaction.send("Invalid week!", ephemeral=True)
+            await interaction.response.send_message("Invalid week!", ephemeral=True)
             return
 
-        release_time = self.settings.release_datetime(week, puzzle_type)
+        release_time = self.settings.release_datetime(week, type)
         if release_time is None:
-            await interaction.send(
-                f"Unknown puzzle type! Valid types: {', '.join(self.settings.puzzle_types)}",
+            await interaction.response.send_message(
+                f"Unknown puzzle type! Valid types: {', '.join(self.settings.types)}",
                 ephemeral=True,
             )
             return
 
         await interaction.response.defer()
-        puzzle_id = f"W{week}_{puzzle_type}"
+        puzzle_id = f"W{week}_{type}"
 
         if not await self.puzzles.add_puzzle(
             puzzle_id, image, answer, author, link, release_time
         ):
             await interaction.followup.send(
-                f"Puzzle for Week {week} {puzzle_type} already exists!"
+                f"Puzzle for Week {week} {type} already exists!"
             )
             return
 
@@ -224,37 +206,31 @@ class Admin(Cog):
             f"Puzzle will release at <t:{int(release_time.timestamp())}:f>"
         )
 
-    # @add_puzzle.on_autocomplete("puzzle_type")
-    # async def add_ac(self, interaction: nextcord.Interaction, current: str):
-    #     await self._puzzle_types(interaction, current)
-
     # ---------- delete puzzle ----------
-    @nextcord.slash_command(name="delete_puzzle", description="Delete future puzzle from comp")
+    @app_commands.command(name="delete_puzzle", description="Delete future puzzle from comp")
+    @app_commands.describe(
+        week="The week the puzzle is scheduled for",
+        type="The type of the puzzle"
+    )
     # @commands.has_role(EXEC_ID)
     async def delete_puzzle(
         self,
-        interaction: nextcord.Interaction,
-        week: int = nextcord.SlashOption(
-            description="The week this puzzle will be scheduled for",
-            min_value=1,
-            max_value=52,
-        ),
-        puzzle_type: str = nextcord.SlashOption(description="The type of puzzle"),
+        interaction: discord.Interaction,
+        week: app_commands.Range[int, 1, 52],
+        type: str,
     ):
         if not self.settings.is_setup:
-            await interaction.send("No comp running! No puzzles to delete", ephemeral=True)
+            await interaction.response.send_message("No comp running! No puzzles to delete", ephemeral=True)
             return
         if week > self.settings.weeks:
-            await interaction.send("Invalid week!", ephemeral=True)
+            await interaction.response.send_message("Invalid week!", ephemeral=True)
             return
 
         await interaction.response.defer()
-        puzzle_id = f"W{week}_{puzzle_type}"
+        puzzle_id = f"W{week}_{type}"
         puzzle = await self.puzzles.get_puzzle(puzzle_id)
         if puzzle is None:
-            await interaction.followup.send(
-                f"No puzzle exists for {puzzle_id}!"
-            )
+            await interaction.followup.send(f"No puzzle exists for {puzzle_id}!")
             return
         if puzzle.released:
             await interaction.followup.send(f"Cannot delete puzzle that has been released!")
@@ -263,16 +239,9 @@ class Admin(Cog):
         await self.puzzles.delete_puzzle(puzzle_id)
         await interaction.followup.send(f"Puzzle {puzzle_id} deleted!\n")
 
-    # @delete_puzzle.on_autocomplete("puzzle_type")
-    # async def delete_ac(self, interaction: nextcord.Interaction, current: str):
-    #     await self._puzzle_types(interaction, current)
-
     # ---------- list puzzle ----------
-    @nextcord.slash_command(name="list_puzzles", description="Lists all puzzles in comp")
-    async def list_puzzles(
-        self,
-        interaction: nextcord.Interaction,
-    ):
+    @app_commands.command(name="list_puzzles", description="Lists all puzzles in comp")
+    async def list_puzzles(self, interaction: discord.Interaction):
         await interaction.response.defer()
 
         puzzles = await self.puzzles.get_puzzles()
@@ -284,80 +253,81 @@ class Admin(Cog):
         await interaction.followup.send(embed=view.pages[0], view=view)
 
     # ---------- reschedule puzzle ----------
-    @nextcord.slash_command(name="reschedule_puzzle", description="Reschedules a puzzle release")
+    @app_commands.command(name="reschedule_puzzle", description="Reschedules a puzzle release")
+    @app_commands.describe(
+        week="The week of the puzzle needing rescheduling",
+        type="The type of the puzzle needing rescheduling",
+        date="The new release date. Format: DD/MM (e.g. 25/12)",
+        time="The new release time. Format: HH:MM (e.g. 17:00)",
+        year="If somehow you need to update the year of the hunt (new year must be in the same week)"
+    )
     async def reschedule_puzzle(
         self,
-        interaction: nextcord.Interaction,
-        week: int = nextcord.SlashOption(description="The week of the puzzle needing rescheduling"),
-        puzzle_type: str = nextcord.SlashOption(description="The type of the puzzle needing rescheduling"),
-        date: str = nextcord.SlashOption(description="The new release date. Format: DD/MM (e.g. 25/12)", default=None),
-        time: str = nextcord.SlashOption(description="The new release time. Format: HH:MM (e.g. 17:00)", default=None),
-        year: str = nextcord.SlashOption(description="If somehow there is a hunt going on during new years", default=None),
+        interaction: discord.Interaction,
+        week: int,
+        type: str,
+        year: Optional[app_commands.Range[str, 4, 4]] = None,
+        date: Optional[app_commands.Range[str, 3, 5]] = None,
+        time: Optional[app_commands.Range[str, 3, 5]] = None,
     ):
         if not self.settings.is_setup:
-            await interaction.send("No comp running! No puzzles to delete", ephemeral=True)
+            await interaction.response.send_message("No comp running! No puzzles to delete", ephemeral=True)
             return
         if week > self.settings.weeks:
-            await interaction.send("Invalid week!", ephemeral=True)
+            await interaction.response.send_message("Invalid week!", ephemeral=True)
             return
 
         await interaction.response.defer()
-        puzzle_id = f"W{week}_{puzzle_type}"
+        puzzle_id = f"W{week}_{type}"
         puzzle = await self.puzzles.get_puzzle(puzzle_id)
-
         if puzzle is None:
-            await interaction.followup.send(
-                f"No puzzle exists for {puzzle_id}!"
-            )
+            await interaction.followup.send(f"No puzzle exists for {puzzle_id}!")
             return
         if puzzle.released:
             await interaction.followup.send(f"Cannot reschedule puzzle that has been released!")
             return
 
-        now = datetime.now(TZ).date()
-        if not date:
-            date = puzzle.release_time.astimezone(TZ).strftime("%d/%m")
-        if not time:
-            time = puzzle.release_time.astimezone(TZ).strftime("%H:%M")
-        if not year:
-            year = puzzle.release_time.astimezone(TZ).strftime("%Y")
+        old_time = puzzle.release_time.astimezone(TZ)
+        date = date or old_time.strftime("%d/%m")
+        time = time or old_time.strftime("%H:%M")
+        year = year or old_time.strftime("%Y")
         try:
             new_time = datetime.strptime(f"{date}/{year} {time}", DATETIME_FORMAT).replace(tzinfo=TZ)
-            if new_time.date() < now:
-                await interaction.send("New time must be in the future!", ephemeral=True)
-                return
-            if new_time == puzzle.release_time:
-                await interaction.send("No modification to time given!", ephemeral=True)
-                return
-        except ValueError as e:
-            print(repr(e))
-            await interaction.send("Invalid start date!", ephemeral=True)
+        except ValueError:
+            await interaction.followup.send("Invalid date or time!")
             return
-
+        
+        if new_time <= datetime.now(TZ):
+            await interaction.followup.send("New time must be in the future!")
+            return
+        if new_time == puzzle.release_time:
+            await interaction.followup.send("No modification to time given!")
+            return
         if puzzle.week != self.settings.week(new_time.date()):
             await interaction.followup.send(f"You can (for now) only change to sometime in the same week!")
             return
 
         await self.puzzles.update_release(puzzle_id, new_time)
-        await interaction.followup.send(f"Successfully changed release time of {puzzle_id} to <t:{int(new_time.timestamp())}:f>!")
-        view = ConfirmView(interaction)
-        prompt = await interaction.channel.send(f"Would you also like to notify the competitors?", view=view)
-        await view.wait()
-        
-        if view.value is None:
-            return
+        ts = int(new_time.timestamp())
+        await interaction.followup.send(f"Successfully changed release time of {puzzle_id} to <t:{ts}:f>!")
 
-        if not view.value:
-            await prompt.edit(content=f"No notification of reschedule sent", view=None)
+        view = ConfirmView(interaction)
+        choice = await view.prompt(content=f"Would you also like to notify the competitors?")
+        
+        if choice is None:
+            return
+        if not choice:
+            await view.message.edit(content=f"No notification of reschedule sent", view=None)
             return
 
         channel = self.bot.get_channel(int(self.settings.channel_id))
         if channel is None:
+            await view.message.edit(content="Couldn't find announcement channel!")
             return
-        await channel.send(f"Week {week}'s {puzzle_type} has been rescheduled to release at <t:{int(new_time.timestamp())}:f>!")
-        await prompt.edit(content=f"Notification of reschedule sent!", view=None)
+        await channel.send(f"Week {week}'s {type} has been rescheduled to release at <t:{ts}:f>!")
+        await view.message.edit(content=f"Notification of reschedule sent!", view=None)
 
         ### TODO: OPTION TO WRITE A LITTLE MESSAGE
 
-def setup(bot):
-    bot.add_cog(Admin(bot))
+async def setup(bot):
+    await bot.add_cog(Admin(bot))

@@ -1,8 +1,8 @@
-import nextcord
+import discord
 
-class PaginationView(nextcord.ui.View):
-    def __init__(self, pages):
-        super().__init__()
+class PaginationView(discord.ui.View):
+    def __init__(self, pages, timeout=300):
+        super().__init__(timeout=timeout)
 
         self.page_num = 0
         self.pages = pages
@@ -12,19 +12,18 @@ class PaginationView(nextcord.ui.View):
         self.prev.disabled = self.page_num == 0
         self.next.disabled = self.page_num == len(self.pages) - 1
 
-    async def update_page(self, interaction: nextcord.Interaction):
+    async def update_page(self, interaction: discord.Interaction):
         self.update_widget()
         await interaction.response.edit_message(
             embed=self.pages[self.page_num], view=self
         )
 
-    @nextcord.ui.button(label="<", style=nextcord.ButtonStyle.secondary)
-    async def prev(self, _b: nextcord.ui.Button, interaction: nextcord.Interaction):
+    @discord.ui.button(label="<", style=discord.ButtonStyle.secondary)
+    async def prev(self, interaction: discord.Interaction, _b: discord.ui.Button):
         self.page_num -= 1
         await self.update_page(interaction)
 
-    @nextcord.ui.button(label=">", style=nextcord.ButtonStyle.secondary)
-    async def next(self, _b: nextcord.ui.Button, interaction: nextcord.Interaction):
+    @discord.ui.button(label=">", style=discord.ButtonStyle.secondary)
+    async def next(self, interaction: discord.Interaction, _b: discord.ui.Button):
         self.page_num += 1
         await self.update_page(interaction)
-
