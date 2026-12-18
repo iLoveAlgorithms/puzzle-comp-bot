@@ -1,4 +1,4 @@
-import nextcord
+import discord
 
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -11,14 +11,14 @@ PUZZLES_PER_PAGE = 10
 TZ = ZoneInfo("Australia/Sydney")
 
 class ListFilterView(PaginationView):
-    def __init__(self, puzzles):
+    def __init__(self, puzzles, timeout=300):
         self.puzzles = puzzles
         self.week = ALL
         self.type = ALL
         self.weeks = sorted({p.week for p in puzzles})
         self.types = sorted({p.type for p in puzzles})
 
-        super().__init__(self.build_pages(puzzles))
+        super().__init__(self.build_pages(puzzles), timeout=timeout)
 
 
     def update_widget(self):
@@ -27,10 +27,10 @@ class ListFilterView(PaginationView):
         self.type_select.options = self.options(self.types, self.type)
 
     def options(self, items, selected):
-        opts = [nextcord.SelectOption(label="All", value=ALL)]
+        opts = [discord.SelectOption(label="All", value=ALL)]
         for item in items[:MAX_OPTIONS - 1]:
             opts.append(
-                nextcord.SelectOption(
+                discord.SelectOption(
                     label=str(item),
                     value=str(item),
                     default=(selected == str(item)),
@@ -60,10 +60,10 @@ class ListFilterView(PaginationView):
 
     def build_pages(self, puzzles):
         if not puzzles:
-            return [nextcord.Embed(
+            return [discord.Embed(
                 title="All Puzzles!",
                 description="No puzzles match these filters",
-                color=nextcord.Color.random(),
+                color=discord.Color.random(),
             )]
 
         num_pages = (len(puzzles) + PUZZLES_PER_PAGE - 1) // PUZZLES_PER_PAGE
@@ -82,10 +82,10 @@ class ListFilterView(PaginationView):
 
                 times.append(f"{self.release_emoji(puzz)} <t:{int(puzz.release_time.timestamp())}:f>")
         
-            embed = nextcord.Embed(
+            embed = discord.Embed(
                 title="Puzzles",
                 description="All puzzles",
-                color=nextcord.Color.random()
+                color=discord.Color.random()
             )
             embed.add_field(name="Puzzle", value="\n".join(ids))
             embed.add_field(name="Answer", value="\n".join(answers))
@@ -95,12 +95,17 @@ class ListFilterView(PaginationView):
 
         return pages
 
-    @nextcord.ui.string_select(placeholder="Filter by week", custom_id="week", row=0)
-    async def week_select(self, select: nextcord.ui.StringSelect, interaction: nextcord.Interaction):
+    @discord.ui.select(placeholder="Filter by week", row=0)
+    async def week_select(self, interaction: discord.Interaction, select: discord.ui.Select):
         self.week = select.values[0]
         await self.apply_filters(interaction)
 
-    @nextcord.ui.string_select(placeholder="Filter by puzzle type", custom_id="type", row=1)
-    async def type_select(self, select: nextcord.ui.StringSelect, interaction: nextcord.Interaction):
+    @discord.ui.select(placeholder="Filter by puzzle type", row=1)
+    async def type_select(self, interaction: discord.Interaction, select: discord.ui.Select):
         self.type = select.values[0]
         await self.apply_filters(interaction)
+
+    async def on_timeout(self):
+        self.disable_all_items()
+        if self.message:
+            await self.message.edit(view=self)

@@ -249,10 +249,8 @@ class Admin(Cog):
             await interaction.followup.send("No puzzles available!")
             return
 
-        await interaction.followup.send(content=f"{' '.join(f'{p.puzzle_id} {p.answer} <t:{int(p.release_time.timestamp())}:f>' for p in puzzles) }")
-
-        # view = ListFilterView(puzzles)
-        # await interaction.followup.send(view=view)
+        view = ListFilterView(puzzles)
+        await interaction.followup.send(embed=view.pages[0], view=view)
 
     # ---------- reschedule puzzle ----------
     @app_commands.command(name="reschedule_puzzle", description="Reschedules a puzzle release")
