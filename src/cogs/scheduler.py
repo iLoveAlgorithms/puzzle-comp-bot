@@ -24,14 +24,14 @@ class Scheduler(Cog):
         self.release_puzzles.cancel()
 
     def release_message(self, puzzle):
-        (
-            "## NO SPOILERS PLEASE\n"
+        return (
+            f"## WEEK {puzzle.week} {puzzle.type}\n"
+            "**NO SPOILERS PLEASE**\n"
             f'Submit your answer by dming bot "guess {puzzle.puzzle_id} {{youranswer}}"\n'
             "You can ask for hints once top 5's taken;\n"
             "there'll be a message letting you know when!\n"
             "TODO: POINTS SYSTEM\n"
             "-----\n"
-            f"{puzzle.image_url}"
         )
 
     # ---------- Release puzzles ----------
@@ -50,6 +50,7 @@ class Scheduler(Cog):
                 msg = self.release_message(puzzle)
 
                 await channel.send(msg)
+                await channel.send(puzzle.image_url)
                 await self.puzzles.mark_released(puzzle.puzzle_id)
         except Exception:
             traceback.print_exc()
