@@ -104,8 +104,3 @@ class ListFilterView(PaginationView):
     async def type_select(self, interaction: discord.Interaction, select: discord.ui.Select):
         self.type = select.values[0]
         await self.apply_filters(interaction)
-
-    async def on_timeout(self):
-        self.disable_all_items()
-        if self.message:
-            await self.message.edit(view=self)

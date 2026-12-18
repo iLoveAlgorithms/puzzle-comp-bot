@@ -29,6 +29,7 @@ class PaginationView(discord.ui.View):
         await self.update_page(interaction)
 
     async def on_timeout(self):
-        self.disable_all_items()
+        for item in self.children:
+            item.disabled = True
         if self.message:
             await self.message.edit(view=self)
