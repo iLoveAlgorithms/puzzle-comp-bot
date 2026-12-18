@@ -74,8 +74,8 @@ class Admin(Cog):
             return
         if start.weekday() != 0:
             await interaction.response.send_message(
-                f"You chose {start.strftime('%A')} {start.strftime(DATE_FORMAT)}"
-                "but start date MUST be a monday (for now)!",
+                f"You chose {start.strftime(DATE_FORMAT)} {start.strftime('%A')}, "
+                "but start date MUST be a monday!",
                 ephemeral=True,
             )
             return
@@ -95,31 +95,24 @@ class Admin(Cog):
         )
 
         view = ConfirmView(interaction)
-        await interaction.response.send_message(embed=embed, view=view)
-        await view.wait()
+        choice = await view.prompt(embed=embed)
 
-        if view.value is None:
+        if choice is None:
             return
-
-        if not view.value:
-            await interaction.edit_original_response(
-                content="❌ Setup cancelled.", embed=None, view=None,
-            )
+        if not choice:
+            await view.message.edit(content="❌ Setup cancelled.", embed=None)
             return
 
         # Check that a different comp hadn't just begun
         if not self.settings.start(name, start):
-            await interaction.edit_original_response(
-                content="Another comp has already started!", embed=None, view=None
-            )
+            await view.message.edit(content="A comp has already started!", embed=None)
             return
 
         embed.title = f"✅ The {name} WOPC is setup!"
         embed.add_field(name="📍 Status", value=self.settings.status, inline=False)
-
         # Setup tasks loop
 
-        await interaction.edit_original_response(embed=embed, view=None)
+        await view.message.edit(embed=embed)
 
     # ---------- end comp ----------
     @app_commands.command(name="end_comp", description="End a running comp")
@@ -242,9 +235,7 @@ class Admin(Cog):
         puzzle_id = f"W{week}_{type}"
         puzzle = await self.puzzles.get_puzzle(puzzle_id)
         if puzzle is None:
-            await interaction.followup.send(
-                f"No puzzle exists for {puzzle_id}!"
-            )
+            await interaction.followup.send(f"No puzzle exists for {puzzle_id}!")
             return
         if puzzle.released:
             await interaction.followup.send(f"Cannot delete puzzle that has been released!")
@@ -255,10 +246,7 @@ class Admin(Cog):
 
     # ---------- list puzzle ----------
     @app_commands.command(name="list_puzzles", description="Lists all puzzles in comp")
-    async def list_puzzles(
-        self,
-        interaction: discord.Interaction,
-    ):
+    async def list_puzzles(self, interaction: discord.Interaction):
         await interaction.response.defer()
 
         puzzles = await self.puzzles.get_puzzles()
@@ -266,8 +254,10 @@ class Admin(Cog):
             await interaction.followup.send("No puzzles available!")
             return
 
-        view = ListFilterView(puzzles)
-        await interaction.followup.send(embed=view.pages[0], view=view)
+        await interaction.followup.send(content=f"{' '.join(puzzles)}")
+
+        # view = ListFilterView(puzzles)
+        # await interaction.followup.send(embed=view.pages[0], view=view)
 
     # ---------- reschedule puzzle ----------
     @app_commands.command(name="reschedule_puzzle", description="Reschedules a puzzle release")
@@ -297,58 +287,52 @@ class Admin(Cog):
         await interaction.response.defer()
         puzzle_id = f"W{week}_{type}"
         puzzle = await self.puzzles.get_puzzle(puzzle_id)
-
         if puzzle is None:
-            await interaction.followup.send(
-                f"No puzzle exists for {puzzle_id}!"
-            )
+            await interaction.followup.send(f"No puzzle exists for {puzzle_id}!")
             return
         if puzzle.released:
             await interaction.followup.send(f"Cannot reschedule puzzle that has been released!")
             return
 
-        now = datetime.now(TZ)
-        if not date:
-            date = puzzle.release_time.astimezone(TZ).strftime("%d/%m")
-        if not time:
-            time = puzzle.release_time.astimezone(TZ).strftime("%H:%M")
-        if not year:
-            year = puzzle.release_time.astimezone(TZ).strftime("%Y")
+        old_time = puzzle.release_time.astimezone(TZ)
+        date = date or old_time.strftime("%d/%m")
+        time = time or old_time.strftime("%H:%M")
+        year = year or old_time.strftime("%Y")
         try:
             new_time = datetime.strptime(f"{date}/{year} {time}", DATETIME_FORMAT).replace(tzinfo=TZ)
-            if new_time < now:
-                await interaction.response.send_message("New time must be in the future!", ephemeral=True)
-                return
-            if new_time == puzzle.release_time:
-                await interaction.response.send_message("No modification to time given!", ephemeral=True)
-                return
-        except ValueError as e:
-            print(repr(e))
-            await interaction.response.send_message("Invalid start date!", ephemeral=True)
+        except ValueError:
+            await interaction.followup.send("Invalid date or time!")
             return
-
+        
+        if new_time <= datetime.now(TZ):
+            await interaction.response.send_message("New time must be in the future!")
+            return
+        if new_time == puzzle.release_time:
+            await interaction.response.send_message("No modification to time given!")
+            return
         if puzzle.week != self.settings.week(new_time.date()):
             await interaction.followup.send(f"You can (for now) only change to sometime in the same week!")
             return
 
         await self.puzzles.update_release(puzzle_id, new_time)
-        await interaction.followup.send(f"Successfully changed release time of {puzzle_id} to <t:{int(new_time.timestamp())}:f>!")
-        view = ConfirmView(interaction)
-        prompt = await interaction.channel.send(f"Would you also like to notify the competitors?", view=view)
-        await view.wait()
-        
-        if view.value is None:
-            return
+        ts = int(new_time.timestamp())
+        await interaction.followup.send(f"Successfully changed release time of {puzzle_id} to <t:{ts}:f>!")
 
-        if not view.value:
-            await prompt.edit(content=f"No notification of reschedule sent", view=None)
+        view = ConfirmView(interaction)
+        choice = await view.prompt(content=f"Would you also like to notify the competitors?")
+        
+        if choice is None:
+            return
+        if not choice:
+            await view.message.edit(content=f"No notification of reschedule sent", view=None)
             return
 
         channel = self.bot.get_channel(int(self.settings.channel_id))
         if channel is None:
+            await view.message.edit(content="Couldn't find announcement channel!")
             return
-        await channel.send(f"Week {week}'s {type} has been rescheduled to release at <t:{int(new_time.timestamp())}:f>!")
-        await prompt.edit(content=f"Notification of reschedule sent!", view=None)
+        await channel.send(f"Week {week}'s {type} has been rescheduled to release at <t:{ts}:f>!")
+        await view.edit(content=f"Notification of reschedule sent!", view=None)
 
         ### TODO: OPTION TO WRITE A LITTLE MESSAGE
 
