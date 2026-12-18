@@ -28,8 +28,7 @@ class Scheduler(Cog):
             f"## WEEK {puzzle.week} {puzzle.type}\n"
             "**NO SPOILERS PLEASE**\n"
             f'Submit your answer by dming bot "guess {puzzle.puzzle_id} {{youranswer}}"\n'
-            "You can ask for hints once top 5's taken;\n"
-            "there'll be a message letting you know when!\n"
+            "You can ask for hints once top 5 has been taken - you will be notified!\n"
             "TODO: POINTS SYSTEM\n"
             "-----\n"
         )

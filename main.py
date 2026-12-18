@@ -27,7 +27,6 @@ class Bot(commands.Bot):
             print(f"Loaded {cog}")
 
         print(f"Loaded all cogs")
-
         await self.tree.sync()
 
     async def close(self):
