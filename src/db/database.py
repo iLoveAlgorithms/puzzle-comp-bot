@@ -20,26 +20,26 @@ class Database:
     async def record(self, query, *values):
         async with self.pool.connection() as conn:
             cur = await conn.execute(query, values)
-            return cur.fetchone()
+            return await cur.fetchone()
 
     async def records(self, query, *values):
         async with self.pool.connection() as conn:
             cur = await conn.execute(query, values)
-            return cur.fetchall()
+            return await cur.fetchall()
 
-    async def field(self, query, *values):
-        row = await self.record(query, *values)
-        return row[0] if row else None
+    # async def field(self, query, *values):
+    #     row = await self.record(query, *values)
+    #     return row[0] if row else None
 
-    async def column(self, query, *values):
-        rows = await self.records(query, *values)
-        return [row[0] for row in rows]
+    # async def column(self, query, *values):
+    #     rows = await self.records(query, *values)
+    #     return [row[0] for row in rows]
 
     async def execute(self, query, *values):
         async with self.pool.connection() as conn:
             await conn.execute(query, values)
 
-    async def multiexec(self, query, valueset):
-        async with self.pool.connection() as conn:
-            async with conn.cursor() as cur:
-                await cur.execute_many(query, valueset)
+    # async def multiexec(self, query, valueset):
+    #     async with self.pool.connection() as conn:
+    #         async with conn.cursor() as cur:
+    #             await cur.executemany(query, valueset)
