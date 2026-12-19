@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from typing import Optional
 
@@ -6,12 +6,14 @@ import discord
 from discord import app_commands
 from discord.ext.commands import Cog
 
+from src.settings.settings import DAYS
 from src.repos.puzzle import PuzzleRepo
 from src.views import TextConfirm, CompConfirm, CompDetails, ListFilterView
 
 TZ = ZoneInfo("Australia/Sydney")
 DATE_FORMAT = "%d/%m/%Y"
 DATETIME_FORMAT = "%d/%m/%Y %H:%M"
+DAY_CHOICES = [app_commands.Choice(name=d, value=i) for i, d in enumerate(DAYS)]
 
 class Admin(Cog):
     def __init__(self, bot):
@@ -198,21 +200,20 @@ class Admin(Cog):
     @app_commands.describe(
         week="The week of the puzzle needing rescheduling",
         type="The type of the puzzle needing rescheduling",
-        date="The new release date. Format: DD/MM (e.g. 25/12)",
+        day="The new release day (in the same week)",
         time="The new release time. Format: HH:MM (e.g. 17:00)",
-        year="If somehow you need to update the year of the hunt (new year must be in the same week)"
     )
+    @app_commands.choices(day=DAY_CHOICES)
     async def reschedule_puzzle(
         self,
         interaction: discord.Interaction,
-        week: int,
+        week: app_commands.Range[int, 1, 52],
         type: str,
-        year: Optional[app_commands.Range[str, 4, 4]] = None,
-        date: Optional[app_commands.Range[str, 3, 5]] = None,
+        day: Optional[app_commands.Choice[int]] = None,
         time: Optional[app_commands.Range[str, 3, 5]] = None,
     ):
         if not self.settings.is_setup:
-            await interaction.response.send_message("No comp running! No puzzles to delete", ephemeral=True)
+            await interaction.response.send_message("No comp running! No puzzles to reschedule", ephemeral=True)
             return
         if week > self.settings.weeks:
             await interaction.response.send_message("Invalid week!", ephemeral=True)
@@ -228,28 +229,24 @@ class Admin(Cog):
             await interaction.followup.send(f"Cannot reschedule puzzle that has been released!")
             return
 
-        old_time = puzzle.release_time.astimezone(TZ)
-        date = date or old_time.strftime("%d/%m")
-        time = time or old_time.strftime("%H:%M")
-        year = year or old_time.strftime("%Y")
+        old = puzzle.release_time.astimezone(TZ)
+        new_date = self.settings.week_start(week) + timedelta(days=day.value) if day else old.date()
         try:
-            new_time = datetime.strptime(f"{date}/{year} {time}", DATETIME_FORMAT).replace(tzinfo=TZ)
+            new_time = datetime.strptime(time, "%H:%M").time() if time else old.time()
         except ValueError:
             await interaction.followup.send("Invalid date or time!")
             return
-        
-        if new_time <= datetime.now(TZ):
+
+        new_dt = datetime.combine(new_date, new_time, tzinfo=TZ)
+        if new_dt <= datetime.now(TZ):
             await interaction.followup.send("New time must be in the future!")
             return
-        if new_time == puzzle.release_time:
+        if new_dt == puzzle.release_time:
             await interaction.followup.send("No modification to time given!")
             return
-        if puzzle.week != self.settings.week(new_time.date()):
-            await interaction.followup.send(f"You can (for now) only change to sometime in the same week!")
-            return
 
-        await self.puzzles.update_release(puzzle_id, new_time)
-        ts = int(new_time.timestamp())
+        await self.puzzles.update_release(puzzle_id, new_dt)
+        ts = int(new_dt.timestamp())
         await interaction.followup.send(f"Successfully changed release time of {puzzle_id} to <t:{ts}:f>!")
 
         if not await TextConfirm(interaction, "Would you like to notify competitors?").prompt():

@@ -100,6 +100,9 @@ class Settings:
             return None
         return (curr - self.start_date).days // 7 + 1
 
+    def week_start(self, week: int) -> date:
+        return self.start_date + timedelta(weeks=week - 1)
+    
     def release_datetime(self, week: int, puzzle_type: str) -> datetime | None:
         if self.start_date is None:
             return None
