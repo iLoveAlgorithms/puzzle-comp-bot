@@ -64,9 +64,9 @@ class Settings:
             return "No comp active"
         today = datetime.now(TZ).date()
         if today < self.start_date:
-            return "Comp has not started!"
+            return f"Comp starts in {(self.start_date - today).days} days!"
         elif today >= self.end_date:
-            return "Comp has already finished!"
+            return f"Comp ended{(self.end_date - today).days} days ago!"
 
         return f"Week {self.week()} of {self.weeks}"
     
