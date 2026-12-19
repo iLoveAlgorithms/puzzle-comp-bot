@@ -58,3 +58,7 @@ class ConfirmView(discord.ui.LayoutView):
             await self.message.edit(view=self)
         except discord.HTTPException:
             pass
+
+class TextConfirm(ConfirmView):
+    def __init__(self, interaction: discord.Interaction, text: str, *, timeout: float = 120):
+        super().__init__(interaction, discord.ui.TextDisplay(f"### {text}"), timeout=timeout)

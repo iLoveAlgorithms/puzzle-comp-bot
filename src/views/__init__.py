@@ -1,3 +1,9 @@
-from .confirm import ConfirmView as ConfirmView
-from .pagination import PaginationView as PaginationView
-from .filter import ListFilterView as ListFilterView
+from .confirm import ConfirmView, TextConfirm
+from .pagination import PaginationView
+from .filter import ListFilterView
+from .comp import CompConfirm, CompDetails
+
+__all__ = [
+    "ConfirmView", "TextConfirm", "PaginationView",
+    "ListFilterView", "CompConfirm", "CompDetails",
+]

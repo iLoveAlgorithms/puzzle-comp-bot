@@ -8,40 +8,11 @@ from discord.ext.commands import Cog
 
 from src.settings.settings import Settings
 from src.repos.puzzle import PuzzleRepo
-from src.views import ConfirmView, ListFilterView
+from src.views import TextConfirm, CompConfirm, CompDetails, ListFilterView
 
 TZ = ZoneInfo("Australia/Sydney")
 DATE_FORMAT = "%d/%m/%Y"
 DATETIME_FORMAT = "%d/%m/%Y %H:%M"
-
-def comp_text(
-    settings: Settings,
-    title: str | None = None,
-    start: date | None = None
-) -> list[discord.ui.Item]:
-    title = title or f"## 🏆 {settings.name} Comp"
-    start = start or settings.start_date
-    timestamp = int(datetime.combine(start, settings.release_time, tzinfo=TZ).timestamp())
-    if settings.reminder:
-        reminders = f"{int(settings.reminder.total_seconds() // 3600)} hours before each release"
-    else:
-        reminders = "Off"
-    days = {d: p for d, p in settings.schedule.items() if p}
-    schedule = "\n".join(f"- **{d}:** {' or '.join(p)}" for d, p in days.items())
-
-    return [
-        discord.ui.TextDisplay(f"{title}"),
-        discord.ui.Separator(),
-        discord.ui.TextDisplay(
-            f"**📅  Start date:** <t:{timestamp}:D>\n"
-            f"**⏳  Duration:** {settings.weeks} weeks\n"
-            f"**⌚  Release time:** <t:{timestamp}:t>\n"
-            f"**📢  Channel:** <#{settings.channel_id}>\n"
-            f"**🔔  Reminders:** {reminders}\n"
-            f"**📅  Schedule:** {len(days)} puzzles per week\n"
-            f"{schedule}"
-        )
-    ]
 
 class Admin(Cog):
     def __init__(self, bot):
@@ -89,7 +60,7 @@ class Admin(Cog):
             )
             return
 
-        if not await ConfirmView(interaction, *comp_text(self.settings, f"## Start {name} Comp?", start)).prompt():
+        if not await CompConfirm(interaction, self.settings, name, start).prompt():
             return
 
         # Check that a different comp hadn't just begun
@@ -120,12 +91,7 @@ class Admin(Cog):
             await interaction.response.send_message("No comp running right now!", ephemeral=True)
             return
 
-        view = discord.ui.LayoutView().add_item(discord.ui.Container(
-            *comp_text(self.settings),
-            discord.ui.TextDisplay(f"📍 **Status:** {self.settings.status}"),
-            # accent_colour=discord.Colour.gold(),
-        ))
-        await interaction.response.send_message(view=view)
+        await interaction.response.send_message(view=CompDetails(self.settings))
     # TODO: MAKE COMMANDS TO EDIT SETTINGS
     # IN THAT MODAL, ALSO SUPPORT MORE PUZZLE TYPES AND SCHEDULES
     
@@ -286,9 +252,7 @@ class Admin(Cog):
         ts = int(new_time.timestamp())
         await interaction.followup.send(f"Successfully changed release time of {puzzle_id} to <t:{ts}:f>!")
 
-        if not await ConfirmView(
-            interaction, discord.ui.TextDisplay("Would you like to notify competitors?")
-        ).prompt():
+        if not await TextConfirm(interaction, "Would you like to notify competitors?").prompt():
             return
 
         channel = self.bot.get_channel(int(self.settings.channel_id))
