@@ -1,8 +1,8 @@
 import discord
 from datetime import date, datetime
-from zoneinfo import ZoneInfo
 
-from src.settings.settings import Settings, TZ
+from src.settings.settings import Settings
+from src.utils.timeutil import TZ
 from .confirm import ConfirmView
 
 def comp_items(

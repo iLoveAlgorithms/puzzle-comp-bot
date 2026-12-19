@@ -4,12 +4,10 @@ import json
 from pathlib import Path
 from datetime import date, datetime, time, timedelta
 from typing import Any, ClassVar
-from zoneinfo import ZoneInfo
 from enum import Enum, auto
+from src.utils.timeutil import TZ, DAYS, now
 
-SETTINGS_PATH = Path("src/settings/settings.json")
-TZ = ZoneInfo("Australia/Sydney")
-DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+SETTINGS_PATH = Path(__file__).with_name("settings.json")
 
 class Status(Enum):
     INACTIVE = auto()
@@ -55,7 +53,7 @@ class Settings:
     def status(self) -> Status:
         if self.name is None or self.start_date is None:
             return Status.INACTIVE
-        today = datetime.now(TZ).date()
+        today = now().date()
         if today < self.start_date:
             return Status.UPCOMING
         elif today >= self.end_date:
@@ -65,7 +63,7 @@ class Settings:
     
     @property
     def status_text(self) -> str:
-        today = datetime.now(TZ).date()
+        today = now().date()
         match self.status:
             case Status.INACTIVE:
                 return "No comp active"
@@ -95,7 +93,7 @@ class Settings:
     def week(self, curr: date | None = None) -> int | None:
         if not self.is_setup:
             return None
-        curr = curr or datetime.now(TZ).date()
+        curr = curr or now().date()
         if curr < self.start_date or curr >= self.end_date:
             return None
         return (curr - self.start_date).days // 7 + 1

@@ -1,17 +1,14 @@
 from datetime import datetime, timedelta
-from zoneinfo import ZoneInfo
 from typing import Optional
 
 import discord
 from discord import app_commands
 from discord.ext.commands import Cog
 
-from src.settings.settings import TZ, DAYS
+from src.utils.timeutil import now, TZ, DAYS, DATE_FORMAT
 from src.repos.puzzle import PuzzleRepo
 from src.views import TextConfirm, MessageConfirm, CompConfirm, CompDetails, ListFilterView
 
-DATE_FORMAT = "%d/%m/%Y"
-DATETIME_FORMAT = "%d/%m/%Y %H:%M"
 DAY_CHOICES = [app_commands.Choice(name=d, value=i) for i, d in enumerate(DAYS)]
 
 class Admin(Cog):
@@ -44,11 +41,11 @@ class Admin(Cog):
             )
             return
 
-        now = datetime.now(TZ).date()
+        today = now().date()
         try:
-            start = datetime.strptime(f"{start_date}/{now.year}", DATE_FORMAT).date()
-            if start < now:
-                start = start.replace(year=now.year + 1)
+            start = datetime.strptime(f"{start_date}/{today.year}", DATE_FORMAT).date()
+            if start < today:
+                start = start.replace(year=today.year + 1)
         except ValueError:
             await interaction.response.send_message("Invalid start date!", ephemeral=True,)
             return
@@ -71,7 +68,7 @@ class Admin(Cog):
         await interaction.followup.send(
             f"## ✅ {name} WOPC is setup!\n"
             f"**Status: {self.settings.status_text}\n"
-            f"Make sure you add puzzles!**")
+            "Make sure to add puzzles!**")
         # TODO Setup tasks loop
 
     # ---------- end comp ----------
@@ -83,12 +80,12 @@ class Admin(Cog):
             return
         # self.schedule_reminder(None)
         if not await TextConfirm(interaction,
-            f"Are you sure you want to end comp?\n"
+            "Are you sure you want to end comp?\n"
             f"**Status: {self.settings.status_text}**\n"
         ).prompt():
             return
         self.settings.end()
-        await interaction.response.send_message("Comp ended.")
+        await interaction.followup.send("Comp ended.")
 
     # ---------- comp details ----------
     @app_commands.command(name="comp_details", description="Get comp details")
@@ -126,7 +123,6 @@ class Admin(Cog):
         if not self.settings.is_setup:
             await interaction.response.send_message("No comp running! Start a comp to add puzzles", ephemeral=True)
             return
-
         if week > self.settings.weeks:
             await interaction.response.send_message("Invalid week!", ephemeral=True)
             return
@@ -138,6 +134,13 @@ class Admin(Cog):
                 ephemeral=True,
             )
             return
+
+        if release_time <= now():
+            if not await TextConfirm(interaction,
+                    "##⚠️ The release time is in the past, so the puzzle will release immediately!\n"
+                    "Are you sure you wish to proceed?"
+                ).prompt():
+                    return
 
         await interaction.response.defer()
         puzzle_id = f"W{week}_{type}"
@@ -182,7 +185,7 @@ class Admin(Cog):
             await interaction.followup.send(f"No puzzle exists for {puzzle_id}!")
             return
         if puzzle.released:
-            await interaction.followup.send(f"Cannot delete puzzle that has been released!")
+            await interaction.followup.send("Cannot delete puzzle that has been released!")
             return
 
         await self.puzzles.delete_puzzle(puzzle_id)
@@ -232,7 +235,7 @@ class Admin(Cog):
             await interaction.followup.send(f"No puzzle exists for {puzzle_id}!")
             return
         if puzzle.released:
-            await interaction.followup.send(f"Cannot reschedule puzzle that has been released!")
+            await interaction.followup.send("Cannot reschedule puzzle that has been released!")
             return
 
         old = puzzle.release_time.astimezone(TZ)
@@ -244,7 +247,7 @@ class Admin(Cog):
             return
 
         new_dt = datetime.combine(new_date, new_time, tzinfo=TZ)
-        if new_dt <= datetime.now(TZ):
+        if new_dt <= now():
             await interaction.followup.send("New time must be in the future!")
             return
         if new_dt == puzzle.release_time:
@@ -265,7 +268,7 @@ class Admin(Cog):
             await interaction.followup.send(content="Couldn't find announcement channel!")
             return
         await channel.send(notice.text)
-        await interaction.followup.send(content=f"Notice of reschedule sent!")
+        await interaction.followup.send(content="Notice of reschedule sent!")
 
     # ---------- autocomplete ----------
     async def type_autocomplete(

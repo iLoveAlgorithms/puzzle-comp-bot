@@ -1,14 +1,13 @@
 import discord
 
-from datetime import datetime, timedelta
-from zoneinfo import ZoneInfo
+from datetime import timedelta
 
 from .pagination import PaginationView
+from src.utils.timeutil import now
 
 ALL = "__all__"
 MAX_OPTIONS = 25
 PUZZLES_PER_PAGE = 10
-TZ = ZoneInfo("Australia/Sydney")
 
 class ListFilterView(PaginationView):
     def __init__(self, puzzles, timeout=300):
@@ -50,11 +49,12 @@ class ListFilterView(PaginationView):
         self.page_num = 0
         await self.update_page(interaction)
 
+    # FIX AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
     def release_emoji(self, puzz):
-        now = datetime.now(TZ)
-        if puzz.release_time < now:
+        now_dt = now()
+        if puzz.release_time < now_dt:
             return ":white_check_mark:" if puzz.released else ":rotating_light:"
-        if puzz.release_time < now + timedelta(days=1):
+        if puzz.release_time < now_dt + timedelta(days=1):
             return ":warning:"
         return ":alarm_clock:"
 
@@ -75,7 +75,8 @@ class ListFilterView(PaginationView):
             for puzz in puzzles[start:start + PUZZLES_PER_PAGE]:
                 if puzz.link:
                     ids.append(f"[{puzz.puzzle_id}]({puzz.image_url}) by {puzz.author}"
-                    f" - [link :pencil:]({puzz.link})")
+                                   # FIX AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+                    f" - [link 📝]({puzz.link})")
                 else:
                     ids.append(f"[{puzz.puzzle_id}]({puzz.image_url}) by {puzz.author}")
                 answers.append(puzz.answer)
