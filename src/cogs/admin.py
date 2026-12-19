@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 from typing import Optional
 
@@ -14,25 +14,34 @@ TZ = ZoneInfo("Australia/Sydney")
 DATE_FORMAT = "%d/%m/%Y"
 DATETIME_FORMAT = "%d/%m/%Y %H:%M"
 
-def add_settings_fields(settings: Settings, embed: discord.Embed) -> None:
-    days = {d: p for d, p in settings.schedule.items() if p}
-    schedule = f"{len(days)} puzzle days per week:\n" + "\n".join(
-        f"**{d}:** {' or '.join(p)}" for d, p in days.items()
-    )
-
-    if settings.reminder is None:
-        reminders = "Off"
+def comp_text(
+    settings: Settings,
+    title: str | None = None,
+    start: date | None = None
+) -> list[discord.ui.Item]:
+    title = title or f"## 🏆 {settings.name} Comp"
+    start = start or settings.start_date
+    timestamp = int(datetime.combine(start, settings.release_time, tzinfo=TZ).timestamp())
+    if settings.reminder:
+        reminders = f"{int(settings.reminder.total_seconds() // 3600)} hours before each release"
     else:
-        hours = int(settings.reminder.total_seconds() // 3600)
-        reminders = f"{hours} hours before each release"
+        reminders = "Off"
+    days = {d: p for d, p in settings.schedule.items() if p}
+    schedule = "\n".join(f"- **{d}:** {' or '.join(p)}" for d, p in days.items())
 
-    release_time = settings.release_time.strftime("%H:%M")
-
-    embed.add_field(name="⏳ Duration", value=f"{settings.weeks} weeks", inline=True)
-    embed.add_field(name="⌚ Release time", value=release_time, inline=True)
-    embed.add_field(name="📢 Channel", value=f"<#{settings.channel_id}>", inline=True)
-    embed.add_field(name="🔔 Reminders", value=reminders, inline=True)
-    embed.add_field(name="📅 Current schedule", value=schedule, inline=False)
+    return [
+        discord.ui.TextDisplay(f"{title}"),
+        discord.ui.Separator(),
+        discord.ui.TextDisplay(
+            f"**📅  Start date:** <t:{timestamp}:D>\n"
+            f"**⏳  Duration:** {settings.weeks} weeks\n"
+            f"**⌚  Release time:** <t:{timestamp}:t>\n"
+            f"**📢  Channel:** <#{settings.channel_id}>\n"
+            f"**🔔  Reminders:** {reminders}\n"
+            f"**📅  Schedule:** {len(days)} puzzles per week\n"
+            f"{schedule}"
+        )
+    ]
 
 class Admin(Cog):
     def __init__(self, bot):
@@ -80,39 +89,18 @@ class Admin(Cog):
             )
             return
 
-        name = f"{start.year} {name}"
-        embed = discord.Embed(
-            title=f"Start comp {name}?",
-            color=discord.Color.random(),
-        )
-        end = start + timedelta(weeks=self.settings.weeks)
-        embed.add_field(name="🟢 Start date", value=start.strftime(DATE_FORMAT), inline=True)
-        embed.add_field(name="🔴 End date", value=end.strftime(DATE_FORMAT), inline=True)
-        add_settings_fields(settings=self.settings, embed=embed)
-        embed.set_footer(
-            text=f"You can edit these settings by using /command blah blah. "
-            "This will change all future comps"
-        )
-
-        view = ConfirmView(interaction)
-        choice = await view.prompt(embed=embed)
-
-        if choice is None:
-            return
-        if not choice:
-            await view.message.edit(content="❌ Setup cancelled.", embed=None)
+        if not await ConfirmView(interaction, *comp_text(self.settings, f"## Start {name} Comp?", start)).prompt():
             return
 
         # Check that a different comp hadn't just begun
         if not self.settings.start(name, start):
-            await view.message.edit(content="A comp has already started!", embed=None)
+            await interaction.followup.send(content="A comp has already started!")
             return
 
-        embed.title = f"✅ The {name} WOPC is setup!"
-        embed.add_field(name="📍 Status", value=self.settings.status, inline=False)
-        # Setup tasks loop
-
-        await view.message.edit(embed=embed)
+        await interaction.followup.send(
+            f"## ✅ {name} WOPC is setup!\n"
+            f"**{self.settings.status}**")
+        # TODO Setup tasks loop
 
     # ---------- end comp ----------
     @app_commands.command(name="end_comp", description="End a running comp")
@@ -132,25 +120,12 @@ class Admin(Cog):
             await interaction.response.send_message("No comp running right now!", ephemeral=True)
             return
 
-        embed = discord.Embed(
-            title=f"🏆 Comp {self.settings.name}",
-            color=discord.Color.random(),
-        )
-        embed.add_field(
-            name="🟢 Start date",
-            value=self.settings.start_date.strftime(DATE_FORMAT),
-            inline=True
-        )
-        embed.add_field(
-            name="🔴 End date",
-            value=self.settings.end_date.strftime(DATE_FORMAT),
-            inline=True
-        )
-        add_settings_fields(settings=self.settings, embed=embed)
-        embed.add_field(name="📍 Status", value=self.settings.status, inline=False)
-        embed.set_footer(text="Edit comp settings by using /command.")
-        await interaction.response.send_message(embed=embed)
-
+        view = discord.ui.LayoutView().add_item(discord.ui.Container(
+            *comp_text(self.settings),
+            discord.ui.TextDisplay(f"📍 **Status:** {self.settings.status}"),
+            # accent_colour=discord.Colour.gold(),
+        ))
+        await interaction.response.send_message(view=view)
     # TODO: MAKE COMMANDS TO EDIT SETTINGS
     # IN THAT MODAL, ALSO SUPPORT MORE PUZZLE TYPES AND SCHEDULES
     
@@ -311,21 +286,17 @@ class Admin(Cog):
         ts = int(new_time.timestamp())
         await interaction.followup.send(f"Successfully changed release time of {puzzle_id} to <t:{ts}:f>!")
 
-        view = ConfirmView(interaction)
-        choice = await view.prompt(content=f"Would you also like to notify the competitors?")
-        
-        if choice is None:
-            return
-        if not choice:
-            await view.message.edit(content=f"No notification of reschedule sent", view=None)
+        if not await ConfirmView(
+            interaction, discord.ui.TextDisplay("Would you like to notify competitors?")
+        ).prompt():
             return
 
         channel = self.bot.get_channel(int(self.settings.channel_id))
         if channel is None:
-            await view.message.edit(content="Couldn't find announcement channel!")
+            await interaction.followup.send(content="Couldn't find announcement channel!")
             return
         await channel.send(f"Week {week}'s {type} has been rescheduled to release at <t:{ts}:f>!")
-        await view.message.edit(content=f"Notification of reschedule sent!", view=None)
+        await interaction.followup.send(content=f"Notification of reschedule sent!")
 
         ### TODO: OPTION TO WRITE A LITTLE MESSAGE
 
