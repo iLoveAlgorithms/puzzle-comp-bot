@@ -98,17 +98,17 @@ class Settings:
             return None
         return (curr - self.start_date).days // 7 + 1
 
-    def week_start(self, week: int) -> date:
-        return self.start_date + timedelta(weeks=week - 1)
+    def resolve_datetime(self, week: int, weekday: int, time: time) -> datetime:
+        week_start = self.start_date + timedelta(weeks=week - 1)
+        day = week_start + timedelta(days=weekday)
+        return datetime.combine(day, time, tzinfo=TZ)
     
     def release_datetime(self, week: int, puzzle_type: str) -> datetime | None:
         if self.start_date is None:
             return None
         for day, types in self.schedule.items():
             if puzzle_type in types:
-                offset = (DAYS.index(day) - self.start_date.weekday()) % 7
-                d = self.start_date + timedelta(weeks=week - 1, days=offset)
-                return datetime.combine(d, self.release_time, tzinfo=TZ)
+                return self.resolve_datetime(week, DAYS.index(day), self.release_time)
         return None
 
     # ---------- update settings ----------
