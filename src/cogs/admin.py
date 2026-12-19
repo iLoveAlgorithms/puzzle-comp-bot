@@ -79,7 +79,7 @@ class Admin(Cog):
     @app_commands.command(name="end_comp", description="End a running comp")
     # @commands.has_role(EXEC_ID)
     async def end_comp(self, interaction: discord.Interaction):
-        if not self.settings.end():
+        if not self.settings.is_setup:
             await interaction.response.send_message("No comp to end!", ephemeral=True)
             return
         # self.schedule_reminder(None)
@@ -88,6 +88,7 @@ class Admin(Cog):
             f"**Status: {self.settings.status_text}**\n"
         ).prompt():
             return
+        self.settings.end()
         await interaction.response.send_message("Comp ended.")
 
     # ---------- comp details ----------
