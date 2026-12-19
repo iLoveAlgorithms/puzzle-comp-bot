@@ -135,16 +135,16 @@ class Admin(Cog):
             )
             return
 
+        await interaction.response.defer()
         if release_time <= now():
             if not await TextConfirm(interaction,
-                    "##⚠️ The release time is in the past, so the puzzle will release immediately!\n"
+                    "⚠️ The release time is in the past, so the puzzle will release immediately!\n"
                     "Are you sure you wish to proceed?"
                 ).prompt():
                     return
+            release_time = now()
 
-        await interaction.response.defer()
         puzzle_id = f"W{week}_{type}"
-
         if not await self.puzzles.add_puzzle(
             puzzle_id, image, answer, author, link, release_time
         ):
