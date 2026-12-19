@@ -5,8 +5,6 @@ from psycopg.errors import UniqueViolation
 
 from src.db.database import Database
 
-TZ = ZoneInfo("Australia/Sydney")
-
 @dataclass
 class Puzzle:
     puzzle_id: str

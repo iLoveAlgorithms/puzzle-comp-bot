@@ -6,10 +6,8 @@ from discord.ext.commands import Cog
 from datetime import datetime, time
 from zoneinfo import ZoneInfo
 
-from src.settings.settings import Settings
 from src.repos.puzzle import PuzzleRepo
 
-TZ = ZoneInfo("Australia/Sydney")
 
 class Scheduler(Cog):
     def __init__(self, bot):

@@ -2,10 +2,8 @@ import discord
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
-from src.settings.settings import Settings
+from src.settings.settings import Settings, TZ
 from .confirm import ConfirmView
-
-TZ = ZoneInfo("Australia/Sydney")
 
 def comp_items(
     settings: Settings,

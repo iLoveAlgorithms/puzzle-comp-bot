@@ -6,11 +6,10 @@ import discord
 from discord import app_commands
 from discord.ext.commands import Cog
 
-from src.settings.settings import DAYS
+from src.settings.settings import TZ, DAYS
 from src.repos.puzzle import PuzzleRepo
 from src.views import TextConfirm, MessageConfirm, CompConfirm, CompDetails, ListFilterView
 
-TZ = ZoneInfo("Australia/Sydney")
 DATE_FORMAT = "%d/%m/%Y"
 DATETIME_FORMAT = "%d/%m/%Y %H:%M"
 DAY_CHOICES = [app_commands.Choice(name=d, value=i) for i, d in enumerate(DAYS)]
