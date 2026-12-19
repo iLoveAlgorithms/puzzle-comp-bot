@@ -267,5 +267,19 @@ class Admin(Cog):
 
         ### TODO: OPTION TO WRITE A LITTLE MESSAGE
 
+    # ---------- autocomplete ----------
+    async def type_autocomplete(
+        self, _i: discord.Interaction, current: str
+    ) -> list[app_commands.Choice[str]]:
+        return [
+            app_commands.Choice(name=t, value=t)
+            for t in self.settings.puzzle_types
+            if current.lower() in t.lower()
+        ][:25]
+
+    add_puzzle.autocomplete("type")(type_autocomplete)
+    delete_puzzle.autocomplete("type")(type_autocomplete)
+    reschedule_puzzle.autocomplete("type")(type_autocomplete)
+
 async def setup(bot):
     await bot.add_cog(Admin(bot))
