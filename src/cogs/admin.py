@@ -8,7 +8,7 @@ from discord.ext.commands import Cog
 
 from src.settings.settings import DAYS
 from src.repos.puzzle import PuzzleRepo
-from src.views import TextConfirm, CompConfirm, CompDetails, ListFilterView
+from src.views import TextConfirm, MessageConfirm, CompConfirm, CompDetails, ListFilterView
 
 TZ = ZoneInfo("Australia/Sydney")
 DATE_FORMAT = "%d/%m/%Y"
@@ -256,17 +256,17 @@ class Admin(Cog):
         ts = int(new_dt.timestamp())
         await interaction.followup.send(f"Successfully changed release time of {puzzle_id} to <t:{ts}:f>!")
 
-        if not await TextConfirm(interaction, "Would you like to notify competitors?").prompt():
+        default = f"Week {week}'s {type} will now release at <t:{ts}:F> because of..."
+        notice = MessageConfirm(interaction, "Notify competitors?", default)
+        if not await notice.prompt():
             return
 
         channel = self.bot.get_channel(int(self.settings.channel_id))
         if channel is None:
             await interaction.followup.send(content="Couldn't find announcement channel!")
             return
-        await channel.send(f"Week {week}'s {type} has been rescheduled to release at <t:{ts}:f>!")
-        await interaction.followup.send(content=f"Notification of reschedule sent!")
-
-        ### TODO: OPTION TO WRITE A LITTLE MESSAGE
+        await channel.send(notice.text)
+        await interaction.followup.send(content=f"Notice of reschedule sent!")
 
     # ---------- autocomplete ----------
     async def type_autocomplete(
