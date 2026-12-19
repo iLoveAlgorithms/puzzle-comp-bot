@@ -20,7 +20,7 @@ def comp_items(
     else:
         reminders = "Off"
     days = {d: p for d, p in settings.schedule.items() if p}
-    schedule = "\n".join(f"- **{d}:** {' or '.join(p)}" for d, p in days.items())
+    schedule = "\n".join(f"> **{d}:** {' or '.join(p)}" for d, p in days.items())
 
     return [
         discord.ui.TextDisplay(f"{title}"),
@@ -32,7 +32,7 @@ def comp_items(
             f"**📢  Channel:** <#{settings.channel_id}>\n"
             f"**🔔  Reminders:** {reminders}\n"
             f"**📅  Schedule:** {len(days)} puzzles per week\n"
-            f"{schedule}"
+            f"{schedule}\n"
         )
     ]
 
@@ -45,5 +45,5 @@ class CompDetails(discord.ui.LayoutView):
         super().__init__()
         self.add_item(discord.ui.Container(
             *comp_items(settings),
-            discord.ui.TextDisplay(f"📍 **Status:** {settings.status}"),
+            discord.ui.TextDisplay(f"📍 **Status:** {settings.status_text}"),
         ))

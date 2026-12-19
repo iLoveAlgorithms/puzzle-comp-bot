@@ -1,4 +1,4 @@
-from datetime import date, datetime, timedelta
+from datetime import datetime
 from zoneinfo import ZoneInfo
 from typing import Optional
 
@@ -6,7 +6,6 @@ import discord
 from discord import app_commands
 from discord.ext.commands import Cog
 
-from src.settings.settings import Settings
 from src.repos.puzzle import PuzzleRepo
 from src.views import TextConfirm, CompConfirm, CompDetails, ListFilterView
 
@@ -39,7 +38,7 @@ class Admin(Cog):
     ):
         if self.settings.is_setup:
             await interaction.response.send_message(
-                "Only 1 comp can run at a time!",
+                "Only 1 comp can run at a time! End the current comp to start a new one",
                 ephemeral=True
             )
             return
@@ -65,12 +64,13 @@ class Admin(Cog):
 
         # Check that a different comp hadn't just begun
         if not self.settings.start(name, start):
-            await interaction.followup.send(content="A comp has already started!")
+            await interaction.followup.send(content="Not started since different comp has begun!")
             return
 
         await interaction.followup.send(
             f"## ✅ {name} WOPC is setup!\n"
-            f"**{self.settings.status}**")
+            f"**Status: {self.settings.status_text}\n"
+            f"Make sure you add puzzles!**")
         # TODO Setup tasks loop
 
     # ---------- end comp ----------
@@ -126,7 +126,7 @@ class Admin(Cog):
         release_time = self.settings.release_datetime(week, type)
         if release_time is None:
             await interaction.response.send_message(
-                f"Unknown puzzle type! Valid types: {', '.join(self.settings.types)}",
+                f"Unknown puzzle type! Valid types: {', '.join(self.settings.puzzle_types)}",
                 ephemeral=True,
             )
             return

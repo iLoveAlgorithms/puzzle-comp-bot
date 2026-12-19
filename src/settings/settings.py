@@ -5,10 +5,17 @@ from pathlib import Path
 from datetime import date, datetime, time, timedelta
 from typing import Any, ClassVar
 from zoneinfo import ZoneInfo
+from enum import Enum, auto
 
 SETTINGS_PATH = Path("src/settings/settings.json")
 TZ = ZoneInfo("Australia/Sydney")
 DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+
+class Status(Enum):
+    INACTIVE = auto()
+    UPCOMING = auto()
+    CONCLUDED = auto()
+    ACTIVE = auto()
 
 class Settings:
 
@@ -45,8 +52,35 @@ class Settings:
     
     # ---------- derived values ----------
     @property
+    def status(self) -> Status:
+        if self.name is None or self.start_date is None:
+            return Status.INACTIVE
+        today = datetime.now(TZ).date()
+        if today < self.start_date:
+            return Status.UPCOMING
+        elif today >= self.end_date:
+            return Status.CONCLUDED
+
+        return Status.ACTIVE
+    
+    @property
+    def status_text(self) -> str:
+        today = datetime.now(TZ).date()
+        match self.status:
+            case Status.INACTIVE:
+                return "No comp active"
+            case Status.UPCOMING:
+                n = (self.start_date - today).days
+                return f"Starts in {n} day{'s' * (n != 1)}"
+            case Status.CONCLUDED:
+                n = (today - self.end_date).days + 1
+                return f"Ended {n} day{'s' * (n != 1)} ago"
+            case Status.ACTIVE:
+                return f"{today:%A} Week {self.week()}"
+    
+    @property
     def is_setup(self) -> bool:
-        return self.name is not None and self.start_date is not None
+        return self.status is not Status.INACTIVE    
     
     @property
     def end_date(self) -> date | None:
@@ -58,18 +92,6 @@ class Settings:
     def puzzle_types(self) -> list[str]:
         return list(dict.fromkeys(t for ts in self.schedule.values() for t in ts))
 
-    @property
-    def status(self) -> str:
-        if not self.is_setup:
-            return "No comp active"
-        today = datetime.now(TZ).date()
-        if today < self.start_date:
-            return f"Comp starts in {(self.start_date - today).days} days!"
-        elif today >= self.end_date:
-            return f"Comp ended{(self.end_date - today).days} days ago!"
-
-        return f"Week {self.week()} of {self.weeks}"
-    
     def week(self, curr: date | None = None) -> int | None:
         if not self.is_setup:
             return None
