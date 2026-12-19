@@ -83,6 +83,11 @@ class Admin(Cog):
             await interaction.response.send_message("No comp to end!", ephemeral=True)
             return
         # self.schedule_reminder(None)
+        if not await TextConfirm(interaction,
+            f"Are you sure you want to end comp?\n"
+            f"**Status: {self.settings.status_text}**\n"
+        ).prompt():
+            return
         await interaction.response.send_message("Comp ended.")
 
     # ---------- comp details ----------
@@ -102,6 +107,7 @@ class Admin(Cog):
     @app_commands.describe(
         image="URL to the image of the puzzle",
         answer="The answer to the puzzle",
+        type="The type of the puzzle",
         author="Author of the puzzle",
         week="The week this puzzle is scheduled for",
         link="Optional link to an interactive version",
@@ -163,7 +169,7 @@ class Admin(Cog):
         type: str,
     ):
         if not self.settings.is_setup:
-            await interaction.response.send_message("No comp running! No puzzles to delete", ephemeral=True)
+            await interaction.response.send_message("No comp running!", ephemeral=True)
             return
         if week > self.settings.weeks:
             await interaction.response.send_message("Invalid week!", ephemeral=True)
@@ -213,7 +219,7 @@ class Admin(Cog):
         time: Optional[app_commands.Range[str, 3, 5]] = None,
     ):
         if not self.settings.is_setup:
-            await interaction.response.send_message("No comp running! No puzzles to reschedule", ephemeral=True)
+            await interaction.response.send_message("No comp running!", ephemeral=True)
             return
         if week > self.settings.weeks:
             await interaction.response.send_message("Invalid week!", ephemeral=True)
@@ -234,7 +240,7 @@ class Admin(Cog):
         try:
             new_time = datetime.strptime(time, "%H:%M").time() if time else old.time()
         except ValueError:
-            await interaction.followup.send("Invalid date or time!")
+            await interaction.followup.send("Invalid time! Use HH:MM (e.g. 17:00)")
             return
 
         new_dt = datetime.combine(new_date, new_time, tzinfo=TZ)
