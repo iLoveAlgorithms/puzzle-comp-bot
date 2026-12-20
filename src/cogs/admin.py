@@ -144,7 +144,7 @@ class Admin(Cog):
 
         if release_time <= now():
             confirm = RescheduleConfirm(
-                interaction, "⚠️ The release time has passed!", "Proceed?", release_time
+                interaction, "⚠️ The release time has passed!", "Proceed?", now()
             )
             if not await confirm.prompt():
                 return
