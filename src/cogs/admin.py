@@ -100,22 +100,22 @@ class Admin(Cog):
     # ---------- add puzzle ----------
     @app_commands.command(name="add_puzzle", description="Add puzzle to comp")
     @app_commands.describe(
+        week="The week this puzzle is scheduled for",
+        type="The type of the puzzle",
         image="URL to the image of the puzzle",
         answer="The answer to the puzzle",
-        type="The type of the puzzle",
         author="Author of the puzzle",
-        week="The week this puzzle is scheduled for",
         link="Optional link to an interactive version",
     )
     # @commands.has_role(EXEC_ID)
     async def add_puzzle(
         self,
         interaction: discord.Interaction,
+        week: app_commands.Range[int, 1, 52],
+        type: str,
         image: str,
         answer: str,
-        type: str,
         author: str,
-        week: app_commands.Range[int, 1, 52],
         link: Optional[str] = None,
     ):
         if not self.settings.is_setup:
@@ -137,8 +137,7 @@ class Admin(Cog):
         if release_time <= now():
             confirm = RescheduleConfirm(interaction,
                     "⚠️ The release time is in the past!",
-                    "Puzzle with a time in the past will immediately!\n"
-                    "Proceed, edit time or cancel?",
+                    "Proceed?",
                     release_time,
                 )
             if not await confirm.prompt():
