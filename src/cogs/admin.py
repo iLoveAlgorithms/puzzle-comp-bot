@@ -7,7 +7,7 @@ from discord.ext.commands import Cog
 
 from src.utils.timeutil import now, time_error, DATE_FORMAT
 from src.repos.puzzle import PuzzleRepo
-from src.views import TextConfirm, MessageConfirm, CompConfirm, CompDetails, ListFilterView, RescheduleModal
+from src.views import TextConfirm, MessageConfirm, CompConfirm, RescheduleModal, RescheduleConfirm, CompDetails, ListFilterView
 
 class Admin(Cog):
     def __init__(self, bot):
@@ -135,11 +135,14 @@ class Admin(Cog):
 
         await interaction.response.defer()
         if release_time <= now():
-            if not await TextConfirm(interaction,
-                    "⚠️ The release time is in the past, so the puzzle will release immediately!\n"
-                    "Are you sure you wish to proceed?"
-                ).prompt():
-                    return
+            confirm = RescheduleConfirm(interaction,
+                    "⚠️ The release time is in the past!",
+                    "Puzzle with a time in the past will immediately!\n"
+                    "Proceed, edit time or cancel?",
+                    release_time,
+                )
+            if not await confirm.prompt():
+                return
             release_time = now()
 
         puzzle_id = f"W{week}_{type}"

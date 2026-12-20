@@ -2,7 +2,8 @@ import discord
 
 from datetime import datetime, timedelta
 
-from src.utils.timeutil import DAYS, TZ
+from src.utils.timeutil import now, time_error, DAYS, TZ
+from .confirm import ConfirmView
 
 class RescheduleModal(discord.ui.Modal, title = "Reschedule puzzle"):
     def __init__(self, original: datetime):
@@ -33,3 +34,34 @@ class RescheduleModal(discord.ui.Modal, title = "Reschedule puzzle"):
         self.value = datetime.combine(new_date, new_time, tzinfo=TZ)
         self.interaction = interaction
         self.stop()
+
+class RescheduleConfirm(ConfirmView):
+    def __init__(self, interaction: discord.Interaction, title: str, description: str, original: datetime):
+        self.value = original.astimezone(TZ)
+        self.preview = discord.ui.TextDisplay(self._preview_text())
+        super().__init__(
+            interaction,
+            discord.ui.TextDisplay(f"### {title}"),
+            discord.ui.TextDisplay(description),
+            self.preview,
+        )
+
+        edit = discord.ui.Button(label="Edit", emoji="✏️", style=discord.ButtonStyle.secondary)
+        edit.callback = self._edit
+        self.choices.add_item(edit)
+
+    def _preview_text(self) -> str:
+        ts = int(self.value.timestamp())
+        if self.value <= now():
+            return f"> Will release now (<t:{int(now().timestamp())}:F>)\n"
+        return f"> Will release on <t:{ts}:F> (<t:{ts}:R>)\n"
+
+    async def _edit(self, interaction: discord.Interaction):
+        modal = RescheduleModal(self.value)
+        await interaction.response.send_modal(modal)
+        await modal.wait()
+        if modal.value is None:
+            return
+        self.value = modal.value
+        self.preview.content = self._preview_text()
+        await modal.interaction.response.edit_message(view=self)
