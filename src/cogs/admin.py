@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Optional
 
 import discord
@@ -182,10 +182,10 @@ class Admin(Cog):
         puzzle_id = f"W{week}_{type}"
         puzzle = await self.puzzles.get_puzzle(puzzle_id)
         if puzzle is None:
-            await interaction.followup.send(f"No puzzle exists for {puzzle_id}!")
+            await interaction.followup.send(f"No puzzle exists for {puzzle_id}!", epemeral=True)
             return
         if puzzle.released:
-            await interaction.followup.send("Cannot delete puzzle that has been released!")
+            await interaction.followup.send("Cannot delete puzzle that has been released!", epemeral=True)
             return
 
         await self.puzzles.delete_puzzle(puzzle_id)
@@ -198,7 +198,7 @@ class Admin(Cog):
 
         puzzles = await self.puzzles.get_puzzles()
         if not puzzles:
-            await interaction.followup.send("No puzzles available!")
+            await interaction.followup.send("No puzzles available!", epemeral=True)
             return
 
         view = ListFilterView(puzzles)
@@ -226,10 +226,10 @@ class Admin(Cog):
         puzzle_id = f"W{week}_{type}"
         puzzle = await self.puzzles.get_puzzle(puzzle_id)
         if puzzle is None:
-            await interaction.response.send_message(f"No puzzle exists for {puzzle_id}!")
+            await interaction.response.send_message(f"No puzzle exists for {puzzle_id}!", epemeral=True)
             return
         if puzzle.released:
-            await interaction.response.send_message("Cannot reschedule puzzle that has been released!")
+            await interaction.response.send_message("Cannot reschedule puzzle that has been released!", epemeral=True)
             return
 
         modal = RescheduleModal(puzzle.release_time)

@@ -2,7 +2,7 @@ import discord
 
 from datetime import datetime, timedelta
 
-from src.utils.timeutil import now, time_error, DAYS, TZ
+from src.utils.timeutil import now, DAYS, TZ
 from .confirm import ConfirmView
 
 class RescheduleModal(discord.ui.Modal, title = "Reschedule puzzle"):
@@ -51,7 +51,7 @@ class RescheduleConfirm(ConfirmView):
         self.choices.add_item(edit)
 
     def _preview_text(self) -> str:
-        if self.value < now():
+        if self.value <= now():
             return f"> 🚨 Will release immediately!\n"
         ts = int(self.value.timestamp())
         return f"> 🔔 Will release on <t:{ts}:F> (<t:{ts}:R>)\n"

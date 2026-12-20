@@ -84,7 +84,8 @@ class PuzzleRepo:
         await self.db.execute(
             """
             UPDATE Puzzles
-            SET released = TRUE
+            SET released = TRUE,
+                release_time = NOW()
             WHERE puzzle_id = %s
             """,
             puzzle_id
