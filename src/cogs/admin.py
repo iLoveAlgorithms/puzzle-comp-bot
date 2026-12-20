@@ -247,19 +247,19 @@ class Admin(Cog):
         await mi.response.defer()
         await self.puzzles.update_release(puzzle_id, new_dt)
         ts = int(new_dt.timestamp())
-        await interaction.followup.send(f"Successfully changed release time of {puzzle_id} to <t:{ts}:F>!")
+        await mi.followup.send(f"Successfully changed release time of {puzzle_id} to <t:{ts}:F>!")
 
         default = f"Week {week}'s {type} will now release at <t:{ts}:F> because of..."
-        notice = MessageConfirm(interaction, "Notify competitors?", default)
+        notice = MessageConfirm(mi, "Notify competitors?", default)
         if not await notice.prompt():
             return
 
         channel = self.bot.get_channel(int(self.settings.channel_id))
         if channel is None:
-            await interaction.followup.send(content="Couldn't find announcement channel!")
+            await mi.followup.send(content="Couldn't find announcement channel!")
             return
         await channel.send(notice.text)
-        await interaction.followup.send(content="Notice of reschedule sent!")
+        await mi.followup.send(content="Notice of reschedule sent!")
 
     # ---------- autocomplete ----------
     async def type_autocomplete(
