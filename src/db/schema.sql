@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS Puzzles (
     puzzle_id VARCHAR(255) NOT NULL UNIQUE,
     image_url VARCHAR(255) NOT NULL,
     answer VARCHAR(255) NOT NULL,
-    author VARCHAR(255) NOT NULL,
+    writer VARCHAR(255) NOT NULL,
     link VARCHAR(255),
     release_time TIMESTAMPTZ NOT NULL,
     released BOOLEAN NOT NULL DEFAULT FALSE,

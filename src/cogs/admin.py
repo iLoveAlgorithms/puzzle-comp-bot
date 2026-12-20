@@ -121,7 +121,7 @@ class Admin(Cog):
         type="The type of the puzzle",
         image="URL to the image of the puzzle",
         answer="The answer to the puzzle",
-        author="Author of the puzzle",
+        writer="Writer of the puzzle",
         link="Optional link to an interactive version",
     )
     # @commands.has_role(EXEC_ID)
@@ -132,7 +132,7 @@ class Admin(Cog):
         type: str,
         image: str,
         answer: str,
-        author: str,
+        writer: str,
         link: str | None = None,
     ):
         if not self.settings.is_setup:
@@ -175,7 +175,7 @@ class Admin(Cog):
             release_time = max(confirm.value, now())
 
         await self.puzzles.add_puzzle(
-            puzzle_id, image, answer, author, link, release_time
+            puzzle_id, image, answer, writer, link, release_time
         )
 
         await interaction.followup.send(

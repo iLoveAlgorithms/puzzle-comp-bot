@@ -6,21 +6,21 @@ from src.db.database import Database
 
 @dataclass
 class Puzzle:
-    puzzle_id: str
-    image_url: str
+    id: str
+    url: str
     answer: str
-    author: str
+    writer: str
     link: str | None
     release_time: datetime
     released: bool = False
 
     @property
     def week(self) -> int:
-        return int(self.puzzle_id.split("_", 1)[0][1:])
+        return int(self.id.split("_", 1)[0][1:])
 
     @property
     def type(self) -> str:
-        return self.puzzle_id.split("_", 1)[1]
+        return self.id.split("_", 1)[1]
 
 
 class PuzzleRepo:
@@ -32,20 +32,20 @@ class PuzzleRepo:
         puzzle_id: str,
         image_url: str,
         answer: str,
-        author: str,
+        writer: str,
         link: str | None,
         release_time: datetime,
     ):
         await self.db.execute(
             """
-            INSERT INTO Puzzles (puzzle_id, image_url, answer, author, link, release_time)
+            INSERT INTO Puzzles (puzzle_id, image_url, answer, writer, link, release_time)
             VALUES (%s, %s, %s, %s, %s, %s)
             ON CONFLICT DO NOTHING
             """,
             puzzle_id,
             image_url,
             answer,
-            author,
+            writer,
             link,
             release_time,
         )
@@ -53,7 +53,7 @@ class PuzzleRepo:
     async def get_puzzle(self, puzzle_id: str) -> Puzzle | None:
         row = await self.db.record(
             """
-            SELECT puzzle_id, image_url, answer, author, link, release_time, released
+            SELECT puzzle_id, image_url, answer, writer, link, release_time, released
             FROM Puzzles
             WHERE puzzle_id = %s
             """,
@@ -64,7 +64,7 @@ class PuzzleRepo:
     async def get_puzzles(self) -> list[Puzzle]:
         rows = await self.db.records(
             """
-            SELECT puzzle_id, image_url, answer, author, link, release_time, released
+            SELECT puzzle_id, image_url, answer, writer, link, release_time, released
             FROM Puzzles
             ORDER by release_time
             """
@@ -74,7 +74,7 @@ class PuzzleRepo:
     async def get_releases(self) -> list[Puzzle]:
         rows = await self.db.records(
             """
-            SELECT puzzle_id, image_url, answer, author, link, release_time, released
+            SELECT puzzle_id, image_url, answer, writer, link, release_time, released
             FROM Puzzles
             WHERE released = FALSE AND release_time <= NOW()
             ORDER by release_time

@@ -39,11 +39,11 @@ class PuzzlePagesView(PaginationView):
 
     def _puzz_details(self, puzzle) -> str:
         ts = int(puzzle.release_time.timestamp())
-        details = [f"Writer: {puzzle.author}", f"Answer: {puzzle.answer}"]
+        details = [f"Writer: {puzzle.writer}", f"Answer: {puzzle.answer}"]
         if puzzle.link:
             details.append(f"[link 📝]({puzzle.link})")
         return (
-            f"**{self.emoji(puzzle)} [{puzzle.puzzle_id}]({puzzle.image_url})** · <t:{ts}:f> (<t:{ts}:R>)\n"
+            f"**{self.emoji(puzzle)} [{puzzle.id}]({puzzle.url})** · <t:{ts}:f> (<t:{ts}:R>)\n"
             f"{' · '.join(details)}"
         )
 

@@ -22,7 +22,7 @@ class Scheduler(Cog):
         return (
             f"## WEEK {puzzle.week} {puzzle.type}\n"
             "**NO SPOILERS PLEASE**\n"
-            f'Submit your answer by dming bot "guess {puzzle.puzzle_id} {{youranswer}}"\n'
+            f'Submit your answer by dming bot "guess {puzzle.id} {{youranswer}}"\n'
             "You can ask for hints once top 5 has been taken - you will be notified!\n"
             "TODO: POINTS SYSTEM\n"
             "-----\n"
@@ -44,8 +44,8 @@ class Scheduler(Cog):
                 msg = self.release_message(puzzle)
 
                 await channel.send(msg)
-                await channel.send(puzzle.image_url)
-                await self.puzzles.mark_released(puzzle.puzzle_id)
+                await channel.send(puzzle.url)
+                await self.puzzles.mark_released(puzzle.id)
         except Exception:  # noqa: BLE001
             traceback.print_exc()
 
