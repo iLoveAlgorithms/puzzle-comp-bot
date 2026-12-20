@@ -1,5 +1,5 @@
 import discord
-from discord import Interaction, ui
+from discord import Colour, Interaction, ui
 
 
 class PaginationView(ui.LayoutView):
@@ -35,6 +35,7 @@ class PaginationView(ui.LayoutView):
                 ui.Separator(),
                 *rows,
                 ui.ActionRow(self.first, self.prev, self.next, self.last, self.jump),
+                accent_colour=Colour.random(),
             )
         )
         self.render()
