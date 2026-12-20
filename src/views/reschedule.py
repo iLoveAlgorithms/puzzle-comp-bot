@@ -6,6 +6,7 @@ from src.utils.timeutil import DAYS, TZ
 
 class RescheduleModal(discord.ui.Modal, title = "Reschedule puzzle"):
     def __init__(self, original: datetime):
+        original = original.astimezone(TZ)
         super().__init__(timeout=300)
         self.value: datetime | None = None
         self.interaction: discord.Interaction | None = None

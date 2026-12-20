@@ -230,7 +230,7 @@ class Admin(Cog):
             await interaction.response.send_message("Cannot reschedule puzzle that has been released!")
             return
 
-        modal = RescheduleModal(puzzle.release_time.astimezone(TZ))
+        modal = RescheduleModal(puzzle.release_time)
         await interaction.response.send_modal(modal)
         await modal.wait()
         if modal.value is None:
