@@ -1,7 +1,6 @@
 from datetime import datetime
 
-import discord
-from discord import app_commands
+from discord import Interaction, app_commands
 from discord.ext.commands import Cog
 
 from src.repos.puzzle import PuzzleRepo
@@ -36,7 +35,7 @@ class Admin(Cog):
     # @commands.has_role(EXEC_ID)
     async def start_comp(
         self,
-        interaction: discord.Interaction,
+        interaction: Interaction,
         name: app_commands.Range[str, 1, 64],
         start_date: app_commands.Range[str, 3, 5],
     ):
@@ -86,7 +85,7 @@ class Admin(Cog):
     # ---------- end comp ----------
     @app_commands.command(name="end_comp", description="End a running comp")
     # @commands.has_role(EXEC_ID)
-    async def end_comp(self, interaction: discord.Interaction):
+    async def end_comp(self, interaction: Interaction):
         if not self.settings.is_setup:
             await interaction.response.send_message("No comp to end!", ephemeral=True)
             return
@@ -103,7 +102,7 @@ class Admin(Cog):
     # ---------- comp details ----------
     @app_commands.command(name="comp_details", description="Get comp details")
     # @commands.has_role(EXEC_ID)
-    async def comp_details(self, interaction: discord.Interaction):
+    async def comp_details(self, interaction: Interaction):
         if not self.settings.is_setup:
             await interaction.response.send_message(
                 "No comp running right now!", ephemeral=True
@@ -127,7 +126,7 @@ class Admin(Cog):
     # @commands.has_role(EXEC_ID)
     async def add_puzzle(
         self,
-        interaction: discord.Interaction,
+        interaction: Interaction,
         week: app_commands.Range[int, 1, 52],
         type: str,
         image: str,
@@ -193,7 +192,7 @@ class Admin(Cog):
     # @commands.has_role(EXEC_ID)
     async def delete_puzzle(
         self,
-        interaction: discord.Interaction,
+        interaction: Interaction,
         week: app_commands.Range[int, 1, 52],
         type: str,
     ):
@@ -221,7 +220,7 @@ class Admin(Cog):
 
     # ---------- list puzzle ----------
     @app_commands.command(name="list_puzzles", description="Lists all puzzles in comp")
-    async def list_puzzles(self, interaction: discord.Interaction):
+    async def list_puzzles(self, interaction: Interaction):
         await interaction.response.defer()
 
         puzzles = await self.puzzles.get_puzzles()
@@ -245,7 +244,7 @@ class Admin(Cog):
     )
     async def reschedule_puzzle(
         self,
-        interaction: discord.Interaction,
+        interaction: Interaction,
         week: app_commands.Range[int, 1, 52],
         type: str,
     ):
@@ -302,7 +301,7 @@ class Admin(Cog):
 
     # ---------- autocomplete ----------
     async def type_autocomplete(
-        self, _i: discord.Interaction, current: str
+        self, _i: Interaction, current: str
     ) -> list[app_commands.Choice[str]]:
         return [
             app_commands.Choice(name=t, value=t)

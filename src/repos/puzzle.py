@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from datetime import datetime
 
-from src.db.database import Database
+from src.db import Database
 
 
 @dataclass

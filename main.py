@@ -4,8 +4,8 @@ import discord
 from discord.ext import commands
 
 from src.config import config
-from src.db.database import Database
-from src.settings.settings import Settings
+from src.db import Database
+from src.settings import Settings
 
 PREFIX = "!"
 intents = discord.Intents.all()

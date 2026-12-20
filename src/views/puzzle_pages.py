@@ -1,6 +1,6 @@
 from datetime import timedelta
 
-import discord
+from discord import Interaction
 
 from src.utils.timeutil import now
 
@@ -10,7 +10,7 @@ from .pagination import PaginationView
 class PuzzlePagesView(PaginationView):
     def __init__(
         self,
-        interaction: discord.Interaction,
+        interaction: Interaction,
         puzzles,
         total_weeks: int,
         curr_week: int = 0,

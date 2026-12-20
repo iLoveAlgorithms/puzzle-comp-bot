@@ -1,13 +1,15 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from datetime import date, datetime, time, timedelta
-from typing import Any, ClassVar
 from enum import Enum, auto
-from src.utils.timeutil import TZ, DAYS, now
+from pathlib import Path
+from typing import Any, ClassVar, Self
+
+from src.utils.timeutil import DAYS, TZ, now
 
 SETTINGS_PATH = Path(__file__).with_name("settings.json")
+
 
 class Status(Enum):
     INACTIVE = auto()
@@ -15,8 +17,8 @@ class Status(Enum):
     CONCLUDED = auto()
     ACTIVE = auto()
 
-class Settings:
 
+class Settings:
     _instance: ClassVar[Settings | None] = None
 
     name: str | None
@@ -38,16 +40,16 @@ class Settings:
         "release_time",
         "channel_id",
         "reminder",
-        "schedule"
+        "schedule",
     )
 
-    def __new__(cls) -> Settings:
+    def __new__(cls) -> Self:
         if cls._instance is None:
             inst = super().__new__(cls)
             inst._load()
             cls._instance = inst
         return cls._instance
-    
+
     # ---------- derived values ----------
     @property
     def status(self) -> Status:
@@ -60,7 +62,7 @@ class Settings:
             return Status.CONCLUDED
 
         return Status.ACTIVE
-    
+
     @property
     def status_text(self) -> str:
         today = now().date()
@@ -75,11 +77,11 @@ class Settings:
                 return f"Ended {n} day{'s' * (n != 1)} ago"
             case Status.ACTIVE:
                 return f"{today:%A} Week {self.week()}"
-    
+
     @property
     def is_setup(self) -> bool:
-        return self.status is not Status.INACTIVE    
-    
+        return self.status is not Status.INACTIVE
+
     @property
     def end_date(self) -> date | None:
         if self.start_date is None:
@@ -102,7 +104,7 @@ class Settings:
         week_start = self.start_date + timedelta(weeks=week - 1)
         day = week_start + timedelta(days=weekday)
         return datetime.combine(day, time, tzinfo=TZ)
-    
+
     def release_datetime(self, week: int, puzzle_type: str) -> datetime | None:
         if self.start_date is None:
             return None
@@ -117,7 +119,7 @@ class Settings:
         if invalid:
             raise AttributeError(f"invalid fields: {', '.join(sorted(invalid))}")
         for key, value in changes.items():
-            setattr(self, key, value)    
+            setattr(self, key, value)
         self._save()
 
     def start(self, name: str, start_date: date) -> bool:
@@ -139,11 +141,15 @@ class Settings:
     def _load(self) -> None:
         s = json.loads(SETTINGS_PATH.read_text())
         self.name = s["name"]
-        self.start_date = date.fromisoformat(s["start_date"]) if s["start_date"] else None
+        self.start_date = (
+            date.fromisoformat(s["start_date"]) if s["start_date"] else None
+        )
         self.weeks = s["weeks"]
         self.release_time = time.fromisoformat(s["release_time"])
         self.channel_id = s["channel_id"]
-        self.reminder = timedelta(hours=s["reminder_hours"]) if s["reminder_hours"] else None
+        self.reminder = (
+            timedelta(hours=s["reminder_hours"]) if s["reminder_hours"] else None
+        )
         self.schedule = s["schedule"]
 
     def _save(self) -> None:
@@ -153,7 +159,9 @@ class Settings:
             "weeks": self.weeks,
             "release_time": self.release_time.strftime("%H:%M"),
             "channel_id": self.channel_id,
-            "reminder_hours": int(self.reminder.total_seconds() // 3600) if self.reminder else None,
+            "reminder_hours": int(self.reminder.total_seconds() // 3600)
+            if self.reminder
+            else None,
             "schedule": self.schedule,
         }
         tmp = SETTINGS_PATH.with_suffix(".json.tmp")

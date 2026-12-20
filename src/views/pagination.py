@@ -1,13 +1,14 @@
 import discord
+from discord import Interaction, ui
 
 
-class PaginationView(discord.ui.LayoutView):
+class PaginationView(ui.LayoutView):
     def __init__(
         self,
-        interaction: discord.Interaction,
+        interaction: Interaction,
         title,
         pages,
-        *rows: discord.ui.Item,
+        *rows: ui.Item,
         timeout=300,
     ):
         super().__init__(timeout=timeout)
@@ -15,52 +16,50 @@ class PaginationView(discord.ui.LayoutView):
         self.pages = pages
         self.page_num = 0
 
-        self.body = discord.ui.TextDisplay("")
-        self.footer = discord.ui.TextDisplay("")
+        self.body = ui.TextDisplay("")
+        self.footer = ui.TextDisplay("")
 
         self.first = self.nav_button("⏪︎", lambda p: 0)
         self.prev = self.nav_button("◀", lambda p: p - 1)
         self.next = self.nav_button("▶", lambda p: p + 1)
         self.last = self.nav_button("⏩︎", lambda p: len(self.pages) - 1)
-        self.jump = self.jump_button("＃")
+        self.jump = self.jump_button("#")
 
         self.add_item(
-            discord.ui.Container(
-                discord.ui.TextDisplay(f"## {title}"),
-                discord.ui.Separator(),
+            ui.Container(
+                ui.TextDisplay(f"## {title}"),
+                ui.Separator(),
                 self.body,
-                discord.ui.Separator(),
+                ui.Separator(),
                 self.footer,
-                discord.ui.Separator(),
+                ui.Separator(),
                 *rows,
-                discord.ui.ActionRow(
-                    self.first, self.prev, self.next, self.last, self.jump
-                ),
+                ui.ActionRow(self.first, self.prev, self.next, self.last, self.jump),
             )
         )
         self.render()
 
-    def nav_button(self, label: str, adjPage) -> discord.ui.Button:
-        button = discord.ui.Button(label=label, style=discord.ButtonStyle.secondary)
+    def nav_button(self, label: str, adjPage) -> ui.Button:
+        button = ui.Button(label=label, style=discord.ButtonStyle.secondary)
 
-        async def callback(interaction: discord.Interaction):
+        async def callback(interaction: Interaction):
             self.page_num = adjPage(self.page_num)
             await self.update(interaction)
 
         button.callback = callback
         return button
 
-    def jump_button(self, label: str) -> discord.ui.Button:
-        button = discord.ui.Button(label=label, style=discord.ButtonStyle.secondary)
+    def jump_button(self, label: str) -> ui.Button:
+        button = ui.Button(label=label, style=discord.ButtonStyle.secondary)
 
-        async def callback(interaction: discord.Interaction):
-            numInput = discord.ui.TextInput(max_length=2)
-            modal = discord.ui.Modal(title="Jump to page")
+        async def callback(interaction: Interaction):
+            numInput = ui.TextInput(max_length=2)
+            modal = ui.Modal(title="Jump to page")
             modal.add_item(
-                discord.ui.Label(text=f"Page (1-{len(self.pages)})", component=numInput)
+                ui.Label(text=f"Page (1-{len(self.pages)})", component=numInput)
             )
 
-            async def on_submit(mi: discord.Interaction):
+            async def on_submit(mi: Interaction):
                 if numInput.value.strip().isdigit():
                     self.page_num = int(numInput.value) - 1
                 await self.update(mi)
@@ -82,13 +81,13 @@ class PaginationView(discord.ui.LayoutView):
         self.first.disabled = self.prev.disabled = self.page_num == 0
         self.last.disabled = self.next.disabled = self.page_num == last_page
 
-    async def update(self, interaction: discord.Interaction):
+    async def update(self, interaction: Interaction):
         self.render()
         await interaction.response.edit_message(view=self)
 
     async def on_timeout(self):
         for item in self.walk_children():
-            if isinstance(item, (discord.ui.Button, discord.ui.Select)):
+            if isinstance(item, (ui.Button, ui.Select)):
                 item.disabled = True
         try:
             await self.interaction.edit_original_response(view=self)
