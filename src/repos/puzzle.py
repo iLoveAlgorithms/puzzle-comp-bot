@@ -3,6 +3,7 @@ from datetime import datetime
 
 from src.db.database import Database
 
+
 @dataclass
 class Puzzle:
     puzzle_id: str
@@ -15,25 +16,38 @@ class Puzzle:
 
     @property
     def week(self) -> int:
-        return int(self.puzzle_id.split('_', 1)[0][1:])
+        return int(self.puzzle_id.split("_", 1)[0][1:])
 
     @property
     def type(self) -> str:
-        return self.puzzle_id.split('_', 1)[1]
+        return self.puzzle_id.split("_", 1)[1]
+
 
 class PuzzleRepo:
     def __init__(self, db: Database):
         self.db = db
 
-    async def add_puzzle(self, puzzle_id: str, image_url: str, answer: str, 
-                         author: str, link: str | None, release_time: datetime):
+    async def add_puzzle(
+        self,
+        puzzle_id: str,
+        image_url: str,
+        answer: str,
+        author: str,
+        link: str | None,
+        release_time: datetime,
+    ):
         await self.db.execute(
             """
             INSERT INTO Puzzles (puzzle_id, image_url, answer, author, link, release_time)
             VALUES (%s, %s, %s, %s, %s, %s)
             ON CONFLICT DO NOTHING
             """,
-            puzzle_id, image_url, answer, author, link, release_time
+            puzzle_id,
+            image_url,
+            answer,
+            author,
+            link,
+            release_time,
         )
 
     async def get_puzzle(self, puzzle_id: str) -> Puzzle | None:
@@ -43,7 +57,7 @@ class PuzzleRepo:
             FROM Puzzles
             WHERE puzzle_id = %s
             """,
-            puzzle_id
+            puzzle_id,
         )
         return Puzzle(*row) if row else None
 
@@ -76,7 +90,7 @@ class PuzzleRepo:
                 release_time = NOW()
             WHERE puzzle_id = %s
             """,
-            puzzle_id
+            puzzle_id,
         )
 
     async def update_release(self, puzzle_id: str, release_time: datetime):
@@ -85,7 +99,9 @@ class PuzzleRepo:
             UPDATE Puzzles
             SET release_time = %s
             WHERE puzzle_id = %s
-            """, release_time, puzzle_id
+            """,
+            release_time,
+            puzzle_id,
         )
 
     async def delete_puzzle(self, puzzle_id: str):
@@ -94,5 +110,5 @@ class PuzzleRepo:
             DELETE FROM Puzzles
             WHERE puzzle_id = %s
             """,
-            puzzle_id
+            puzzle_id,
         )

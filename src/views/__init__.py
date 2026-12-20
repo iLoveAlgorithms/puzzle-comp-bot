@@ -1,8 +1,8 @@
 from .comp import CompConfirm, CompDetails
 from .confirm import ConfirmView, TextConfirm
-from .filter import PuzzleFilterView
 from .message_confirm import MessageConfirm
 from .pagination import PaginationView
+from .puzzle_pages import PuzzlePagesView
 from .reschedule import RescheduleConfirm, RescheduleModal
 
 __all__ = [
@@ -11,7 +11,7 @@ __all__ = [
     "ConfirmView",
     "MessageConfirm",
     "PaginationView",
-    "PuzzleFilterView",
+    "PuzzlePagesView",
     "RescheduleConfirm",
     "RescheduleModal",
     "TextConfirm",

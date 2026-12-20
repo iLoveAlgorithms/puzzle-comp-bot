@@ -10,7 +10,7 @@ from src.views import (
     CompConfirm,
     CompDetails,
     MessageConfirm,
-    PuzzleFilterView,
+    PuzzlePagesView,
     RescheduleConfirm,
     RescheduleModal,
     TextConfirm,
@@ -230,7 +230,9 @@ class Admin(Cog):
             return
 
         await interaction.followup.send(
-            view=PuzzleFilterView(interaction, puzzles, self.settings.week())
+            view=PuzzlePagesView(
+                interaction, puzzles, self.settings.weeks, self.settings.week()
+            )
         )
 
     # ---------- reschedule puzzle ----------
