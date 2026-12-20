@@ -1,13 +1,21 @@
 from datetime import datetime
-from typing import Optional
 
 import discord
 from discord import app_commands
 from discord.ext.commands import Cog
 
-from src.utils.timeutil import now, time_error, DATE_FORMAT
 from src.repos.puzzle import PuzzleRepo
-from src.views import TextConfirm, MessageConfirm, CompConfirm, RescheduleModal, RescheduleConfirm, CompDetails, ListFilterView
+from src.utils.timeutil import DATE_FORMAT, now, time_error
+from src.views import (
+    CompConfirm,
+    CompDetails,
+    ListFilterView,
+    MessageConfirm,
+    RescheduleConfirm,
+    RescheduleModal,
+    TextConfirm,
+)
+
 
 class Admin(Cog):
     def __init__(self, bot):
@@ -23,7 +31,7 @@ class Admin(Cog):
     @app_commands.command(name="start_comp", description="Start a competition")
     @app_commands.describe(
         name="Just put the term the competition is running in (e.g. T3)",
-        start_date="Date of the first puzzle release. Must be a Monday. Format: DD/MM (e.g. 25/12)"
+        start_date="Date of the first puzzle release. Must be a Monday. Format: DD/MM (e.g. 25/12)",
     )
     # @commands.has_role(EXEC_ID)
     async def start_comp(
@@ -35,7 +43,7 @@ class Admin(Cog):
         if self.settings.is_setup:
             await interaction.response.send_message(
                 "Only 1 comp can run at a time! End the current comp to start a new one",
-                ephemeral=True
+                ephemeral=True,
             )
             return
 
@@ -45,7 +53,10 @@ class Admin(Cog):
             if start < today:
                 start = start.replace(year=today.year + 1)
         except ValueError:
-            await interaction.response.send_message("Invalid start date!", ephemeral=True,)
+            await interaction.response.send_message(
+                "Invalid start date!",
+                ephemeral=True,
+            )
             return
         if start.weekday() != 0:
             await interaction.response.send_message(
@@ -60,13 +71,16 @@ class Admin(Cog):
 
         # Check that a different comp hadn't just begun
         if not self.settings.start(name, start):
-            await interaction.followup.send(content="Not started since different comp has begun!")
+            await interaction.followup.send(
+                content="Not started since different comp has begun!"
+            )
             return
 
         await interaction.followup.send(
             f"## ✅ {name} WOPC is setup!\n"
             f"**Status: {self.settings.status_text}\n"
-            "Make sure to add puzzles!**")
+            "Make sure to add puzzles!**"
+        )
         # TODO Setup tasks loop
 
     # ---------- end comp ----------
@@ -77,9 +91,10 @@ class Admin(Cog):
             await interaction.response.send_message("No comp to end!", ephemeral=True)
             return
         # self.schedule_reminder(None)
-        if not await TextConfirm(interaction,
+        if not await TextConfirm(
+            interaction,
             "Are you sure you want to end comp?\n"
-            f"**Status: {self.settings.status_text}**\n"
+            f"**Status: {self.settings.status_text}**\n",
         ).prompt():
             return
         self.settings.end()
@@ -90,12 +105,15 @@ class Admin(Cog):
     # @commands.has_role(EXEC_ID)
     async def comp_details(self, interaction: discord.Interaction):
         if not self.settings.is_setup:
-            await interaction.response.send_message("No comp running right now!", ephemeral=True)
+            await interaction.response.send_message(
+                "No comp running right now!", ephemeral=True
+            )
             return
         await interaction.response.send_message(view=CompDetails(self.settings))
+
     # TODO: MAKE COMMANDS TO EDIT SETTINGS
     # IN THAT MODAL, ALSO SUPPORT MORE PUZZLE TYPES AND SCHEDULES
-    
+
     # ---------- add puzzle ----------
     @app_commands.command(name="add_puzzle", description="Add puzzle to comp")
     @app_commands.describe(
@@ -115,31 +133,37 @@ class Admin(Cog):
         image: str,
         answer: str,
         author: str,
-        link: Optional[str] = None,
+        link: str | None = None,
     ):
         if not self.settings.is_setup:
-            await interaction.response.send_message("No comp running! Start a comp to add puzzles", ephemeral=True)
+            await interaction.response.send_message(
+                "No comp running! Start a comp to add puzzles", ephemeral=True
+            )
             return
         if week > self.settings.weeks:
             await interaction.response.send_message("Invalid week!", ephemeral=True)
             return
         if week < self.settings.week():
-            await interaction.response.send_message("Cannot add puzzle to a past week!", ephemeral=True)
+            await interaction.response.send_message(
+                "Cannot add puzzle to a past week!", ephemeral=True
+            )
             return
 
         release_time = self.settings.release_datetime(week, type)
         if release_time is None:
             await interaction.response.send_message(
                 f"Unknown puzzle type! Valid types: {', '.join(self.settings.puzzle_types)}",
-                ephemeral=True
+                ephemeral=True,
             )
             return
-            
+
         await interaction.response.defer()
         puzzle_id = f"W{week}_{type}"
         puzzle = await self.puzzles.get_puzzle(puzzle_id)
         if puzzle is not None:
-            await interaction.followup.send(f"Puzzle for Week {week} {type} already exists!")
+            await interaction.followup.send(
+                f"Puzzle for Week {week} {type} already exists!"
+            )
             return
 
         if release_time <= now():
@@ -150,7 +174,9 @@ class Admin(Cog):
                 return
             release_time = max(confirm.value, now())
 
-        await self.puzzles.add_puzzle(puzzle_id, image, answer, author, link, release_time)
+        await self.puzzles.add_puzzle(
+            puzzle_id, image, answer, author, link, release_time
+        )
 
         await interaction.followup.send(
             f"Puzzle created! The ID for this puzzle is {puzzle_id}\n"
@@ -158,10 +184,11 @@ class Admin(Cog):
         )
 
     # ---------- delete puzzle ----------
-    @app_commands.command(name="delete_puzzle", description="Delete future puzzle from comp")
+    @app_commands.command(
+        name="delete_puzzle", description="Delete future puzzle from comp"
+    )
     @app_commands.describe(
-        week="The week the puzzle is scheduled for",
-        type="The type of the puzzle"
+        week="The week the puzzle is scheduled for", type="The type of the puzzle"
     )
     # @commands.has_role(EXEC_ID)
     async def delete_puzzle(
@@ -184,7 +211,9 @@ class Admin(Cog):
             await interaction.followup.send(f"No puzzle exists for {puzzle_id}!")
             return
         if puzzle.released:
-            await interaction.followup.send("Cannot delete puzzle that has been released!")
+            await interaction.followup.send(
+                "Cannot delete puzzle that has been released!"
+            )
             return
 
         await self.puzzles.delete_puzzle(puzzle_id)
@@ -204,7 +233,9 @@ class Admin(Cog):
         await interaction.followup.send(embed=view.pages[0], view=view)
 
     # ---------- reschedule puzzle ----------
-    @app_commands.command(name="reschedule_puzzle", description="Reschedules a puzzle release")
+    @app_commands.command(
+        name="reschedule_puzzle", description="Reschedules a puzzle release"
+    )
     @app_commands.describe(
         week="The week of the puzzle needing rescheduling",
         type="The type of the puzzle needing rescheduling",
@@ -225,10 +256,14 @@ class Admin(Cog):
         puzzle_id = f"W{week}_{type}"
         puzzle = await self.puzzles.get_puzzle(puzzle_id)
         if puzzle is None:
-            await interaction.response.send_message(f"No puzzle exists for {puzzle_id}!", ephemeral=True)
+            await interaction.response.send_message(
+                f"No puzzle exists for {puzzle_id}!", ephemeral=True
+            )
             return
         if puzzle.released:
-            await interaction.response.send_message("Cannot reschedule puzzle that has been released!", ephemeral=True)
+            await interaction.response.send_message(
+                "Cannot reschedule puzzle that has been released!", ephemeral=True
+            )
             return
 
         modal = RescheduleModal(puzzle.release_time)
@@ -236,17 +271,19 @@ class Admin(Cog):
         await modal.wait()
         if modal.value is None:
             return
-        
+
         mi = modal.interaction
         new_dt = modal.value
         if error := time_error(new_dt, puzzle.release_time):
             await mi.response.send_message(error, ephemeral=True)
             return
-        
+
         await mi.response.defer()
         await self.puzzles.update_release(puzzle_id, new_dt)
         ts = int(new_dt.timestamp())
-        await mi.followup.send(f"Successfully changed release time of {puzzle_id} to <t:{ts}:F>!")
+        await mi.followup.send(
+            f"Successfully changed release time of {puzzle_id} to <t:{ts}:F>!"
+        )
 
         default = f"Week {week}'s {type} will now release at <t:{ts}:F> because of..."
         notice = MessageConfirm(mi, "Notify competitors?", default)
@@ -273,6 +310,7 @@ class Admin(Cog):
     add_puzzle.autocomplete("type")(type_autocomplete)
     delete_puzzle.autocomplete("type")(type_autocomplete)
     reschedule_puzzle.autocomplete("type")(type_autocomplete)
+
 
 async def setup(bot):
     await bot.add_cog(Admin(bot))

@@ -25,15 +25,8 @@ class PuzzleRepo:
     def __init__(self, db: Database):
         self.db = db
 
-    async def add_puzzle(
-        self,
-        puzzle_id: str,
-        image_url: str,
-        answer: str,
-        author: str,
-        link: str | None,
-        release_time: datetime,
-    ):
+    async def add_puzzle(self, puzzle_id: str, image_url: str, answer: str, 
+                         author: str, link: str | None, release_time: datetime):
         await self.db.execute(
             """
             INSERT INTO Puzzles (puzzle_id, image_url, answer, author, link, release_time)

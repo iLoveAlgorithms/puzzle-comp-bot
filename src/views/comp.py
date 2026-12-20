@@ -44,4 +44,5 @@ class CompDetails(discord.ui.LayoutView):
         self.add_item(discord.ui.Container(
             *comp_items(settings),
             discord.ui.TextDisplay(f"📍 **Status:** {settings.status_text}"),
+            accent_colour=discord.Colour.random(),
         ))

@@ -3,12 +3,13 @@ from glob import glob
 import discord
 from discord.ext import commands
 
+from src.config import config
 from src.db.database import Database
 from src.settings.settings import Settings
-from src.config import config
 
-PREFIX = '!'
+PREFIX = "!"
 intents = discord.Intents.all()
+
 
 class Bot(commands.Bot):
     def __init__(self):
@@ -26,7 +27,7 @@ class Bot(commands.Bot):
             await self.load_extension(f"src.cogs.{cog}")
             print(f"Loaded {cog}")
 
-        print(f"Loaded all cogs")
+        print("Loaded all cogs")
         await self.tree.sync()
 
     async def close(self):
@@ -34,6 +35,6 @@ class Bot(commands.Bot):
         print("Connection with db closed!")
         await super().close()
 
-    
+
 bot = Bot()
 bot.run(config["DISCORD_TOKEN"])

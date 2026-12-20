@@ -1,7 +1,13 @@
 import discord
 
+
 class ConfirmView(discord.ui.LayoutView):
-    def __init__(self, interaction: discord.Interaction, *items: discord.ui.Item, timeout: float = 120):
+    def __init__(
+        self,
+        interaction: discord.Interaction,
+        *items: discord.ui.Item,
+        timeout: float = 120,
+    ):
         super().__init__(timeout=timeout)
         self.interaction = interaction
         self.accepted: bool | None = None
@@ -13,7 +19,9 @@ class ConfirmView(discord.ui.LayoutView):
         self.no.callback = self._no
         self.choices = discord.ui.ActionRow(self.yes, self.no)
 
-        self.add_item(discord.ui.Container(*items, discord.ui.Separator(), self.choices))
+        self.add_item(
+            discord.ui.Container(*items, discord.ui.Separator(), self.choices)
+        )
 
     async def prompt(self) -> bool | None:
         if self.interaction.response.is_done():
@@ -24,10 +32,12 @@ class ConfirmView(discord.ui.LayoutView):
 
         await self.wait()
         return self.accepted
-    
+
     async def interaction_check(self, presser: discord.Interaction) -> bool:
         if presser.user.id != self.interaction.user.id:
-            await presser.response.send_message("Only user who ran can respond", ephemeral=True)
+            await presser.response.send_message(
+                "Only user who ran can respond", ephemeral=True
+            )
             return False
         return True
 
@@ -51,14 +61,21 @@ class ConfirmView(discord.ui.LayoutView):
 
     async def on_timeout(self):
         self.clear_items()
-        self.add_item(discord.ui.Container(
-            discord.ui.TextDisplay("### Command timed out! No action performed")
-        ))
+        self.add_item(
+            discord.ui.Container(
+                discord.ui.TextDisplay("### Command timed out! No action performed")
+            )
+        )
         try:
             await self.message.edit(view=self)
         except discord.HTTPException:
             pass
 
+
 class TextConfirm(ConfirmView):
-    def __init__(self, interaction: discord.Interaction, text: str, *, timeout: float = 120):
-        super().__init__(interaction, discord.ui.TextDisplay(f"### {text}"), timeout=timeout)
+    def __init__(
+        self, interaction: discord.Interaction, text: str, *, timeout: float = 120
+    ):
+        super().__init__(
+            interaction, discord.ui.TextDisplay(f"### {text}"), timeout=timeout
+        )

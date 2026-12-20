@@ -2,6 +2,7 @@ import discord
 
 from .confirm import ConfirmView
 
+
 class MessageConfirm(ConfirmView):
     def __init__(self, interaction: discord.Interaction, text: str, default: str):
         preview = discord.ui.TextDisplay(f"> {default}")
@@ -9,7 +10,9 @@ class MessageConfirm(ConfirmView):
         super().__init__(interaction, discord.ui.TextDisplay(f"### {text}"), preview)
         self.text = default
 
-        edit = discord.ui.Button(label="Edit", emoji="✏️", style=discord.ButtonStyle.secondary)
+        edit = discord.ui.Button(
+            label="Edit", emoji="✏️", style=discord.ButtonStyle.secondary
+        )
         edit.callback = self._edit
         self.choices.add_item(edit)
 

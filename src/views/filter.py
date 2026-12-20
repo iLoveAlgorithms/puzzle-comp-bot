@@ -1,13 +1,15 @@
-import discord
-
 from datetime import timedelta
 
-from .pagination import PaginationView
+import discord
+
 from src.utils.timeutil import now
+
+from .pagination import PaginationView
 
 ALL = "__all__"
 MAX_OPTIONS = 25
 PUZZLES_PER_PAGE = 10
+
 
 class ListFilterView(PaginationView):
     def __init__(self, puzzles, timeout=300):
@@ -19,7 +21,6 @@ class ListFilterView(PaginationView):
 
         super().__init__(self.build_pages(puzzles), timeout=timeout)
 
-
     def update_widget(self):
         super().update_widget()
         self.week_select.options = self.options(self.weeks, self.week)
@@ -27,7 +28,7 @@ class ListFilterView(PaginationView):
 
     def options(self, items, selected):
         opts = [discord.SelectOption(label="All", value=ALL)]
-        for item in items[:MAX_OPTIONS - 1]:
+        for item in items[: MAX_OPTIONS - 1]:
             opts.append(
                 discord.SelectOption(
                     label=str(item),
@@ -36,10 +37,11 @@ class ListFilterView(PaginationView):
                 )
             )
         return opts
-    
+
     def filtered(self):
         return [
-            p for p in self.puzzles
+            p
+            for p in self.puzzles
             if (self.week == ALL or str(p.week) == self.week)
             and (self.type == ALL or str(p.type) == self.type)
         ]
@@ -52,19 +54,21 @@ class ListFilterView(PaginationView):
     # FIX AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
     def release_emoji(self, puzz):
         now_dt = now()
-        if puzz.release_time < now_dt:
+        if puzz.release_time <= now_dt:
             return ":white_check_mark:" if puzz.released else ":rotating_light:"
-        if puzz.release_time < now_dt + timedelta(days=1):
+        if puzz.release_time <= now_dt + timedelta(days=1):
             return ":warning:"
         return ":alarm_clock:"
 
     def build_pages(self, puzzles):
         if not puzzles:
-            return [discord.Embed(
-                title="All Puzzles!",
-                description="No puzzles match these filters",
-                color=discord.Color.random(),
-            )]
+            return [
+                discord.Embed(
+                    title="All Puzzles!",
+                    description="No puzzles match these filters",
+                    color=discord.Color.random(),
+                )
+            ]
 
         num_pages = (len(puzzles) + PUZZLES_PER_PAGE - 1) // PUZZLES_PER_PAGE
         pages = []
@@ -72,21 +76,23 @@ class ListFilterView(PaginationView):
             start = page_num * PUZZLES_PER_PAGE
             ids, answers, times = [], [], []
 
-            for puzz in puzzles[start:start + PUZZLES_PER_PAGE]:
+            for puzz in puzzles[start : start + PUZZLES_PER_PAGE]:
                 if puzz.link:
-                    ids.append(f"[{puzz.puzzle_id}]({puzz.image_url}) by {puzz.author}"
-                                   # FIX AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-                    f" - [link 📝]({puzz.link})")
+                    ids.append(
+                        f"[{puzz.puzzle_id}]({puzz.image_url}) by {puzz.author}"
+                        # FIX AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+                        f" - [link 📝]({puzz.link})"
+                    )
                 else:
                     ids.append(f"[{puzz.puzzle_id}]({puzz.image_url}) by {puzz.author}")
                 answers.append(puzz.answer)
 
-                times.append(f"{self.release_emoji(puzz)} <t:{int(puzz.release_time.timestamp())}:f>")
-        
+                times.append(
+                    f"{self.release_emoji(puzz)} <t:{int(puzz.release_time.timestamp())}:f>"
+                )
+
             embed = discord.Embed(
-                title="Puzzles",
-                description="All puzzles",
-                color=discord.Color.random()
+                title="Puzzles", description="All puzzles", color=discord.Color.random()
             )
             embed.add_field(name="Puzzle", value="\n".join(ids))
             embed.add_field(name="Answer", value="\n".join(answers))
@@ -97,11 +103,15 @@ class ListFilterView(PaginationView):
         return pages
 
     @discord.ui.select(placeholder="Filter by week", row=0)
-    async def week_select(self, interaction: discord.Interaction, select: discord.ui.Select):
+    async def week_select(
+        self, interaction: discord.Interaction, select: discord.ui.Select
+    ):
         self.week = select.values[0]
         await self.apply_filters(interaction)
 
     @discord.ui.select(placeholder="Filter by puzzle type", row=1)
-    async def type_select(self, interaction: discord.Interaction, select: discord.ui.Select):
+    async def type_select(
+        self, interaction: discord.Interaction, select: discord.ui.Select
+    ):
         self.type = select.values[0]
         await self.apply_filters(interaction)

@@ -3,9 +3,6 @@ import traceback
 from discord.ext import tasks
 from discord.ext.commands import Cog
 
-from datetime import datetime, time
-from zoneinfo import ZoneInfo
-
 from src.repos.puzzle import PuzzleRepo
 
 
@@ -34,7 +31,7 @@ class Scheduler(Cog):
     # ---------- Release puzzles ----------
     @tasks.loop(minutes=1)
     async def release_puzzles(self):
-        try:    
+        try:
             if not self.settings.is_setup:
                 return
             channel = self.bot.get_channel(int(self.settings.channel_id))
@@ -49,7 +46,7 @@ class Scheduler(Cog):
                 await channel.send(msg)
                 await channel.send(puzzle.image_url)
                 await self.puzzles.mark_released(puzzle.puzzle_id)
-        except Exception:
+        except Exception:  # noqa: BLE001
             traceback.print_exc()
 
     @release_puzzles.before_loop
@@ -62,10 +59,11 @@ class Scheduler(Cog):
     #     today = datetime.now(TZ).date()
     #     # tag = make_tag_from_date_week_yr_etc.
     #     # puzzles = get_puzzle()
-    
+
     # @reminder.before_loop
     # async def before_daily_reminder(self):
     #     await self.bot.wait_until_ready()
+
 
 async def setup(bot):
     await bot.add_cog(Scheduler(bot))
