@@ -5,11 +5,9 @@ import discord
 from discord import app_commands
 from discord.ext.commands import Cog
 
-from src.utils.timeutil import now, TZ, DAYS, DATE_FORMAT
+from src.utils.timeutil import now, time_error, DATE_FORMAT
 from src.repos.puzzle import PuzzleRepo
-from src.views import TextConfirm, MessageConfirm, CompConfirm, CompDetails, ListFilterView
-
-DAY_CHOICES = [app_commands.Choice(name=d, value=i) for i, d in enumerate(DAYS)]
+from src.views import TextConfirm, MessageConfirm, CompConfirm, CompDetails, ListFilterView, RescheduleModal
 
 class Admin(Cog):
     def __init__(self, bot):
@@ -209,17 +207,12 @@ class Admin(Cog):
     @app_commands.describe(
         week="The week of the puzzle needing rescheduling",
         type="The type of the puzzle needing rescheduling",
-        day="The new release day (in the same week)",
-        time="The new release time. Format: HH:MM (e.g. 17:00)",
     )
-    @app_commands.choices(day=DAY_CHOICES)
     async def reschedule_puzzle(
         self,
         interaction: discord.Interaction,
         week: app_commands.Range[int, 1, 52],
         type: str,
-        day: Optional[app_commands.Choice[int]] = None,
-        time: Optional[app_commands.Range[str, 3, 5]] = None,
     ):
         if not self.settings.is_setup:
             await interaction.response.send_message("No comp running!", ephemeral=True)
@@ -228,32 +221,28 @@ class Admin(Cog):
             await interaction.response.send_message("Invalid week!", ephemeral=True)
             return
 
-        await interaction.response.defer()
         puzzle_id = f"W{week}_{type}"
         puzzle = await self.puzzles.get_puzzle(puzzle_id)
         if puzzle is None:
-            await interaction.followup.send(f"No puzzle exists for {puzzle_id}!")
+            await interaction.response.send_message(f"No puzzle exists for {puzzle_id}!")
             return
         if puzzle.released:
-            await interaction.followup.send("Cannot reschedule puzzle that has been released!")
+            await interaction.response.send_message("Cannot reschedule puzzle that has been released!")
             return
 
-        old = puzzle.release_time.astimezone(TZ)
-        new_date = self.settings.week_start(week) + timedelta(days=day.value) if day else old.date()
-        try:
-            new_time = datetime.strptime(time, "%H:%M").time() if time else old.time()
-        except ValueError:
-            await interaction.followup.send("Invalid time! Use HH:MM (e.g. 17:00)")
+        modal = RescheduleModal(puzzle.release_time.astimezone(TZ))
+        await interaction.response.send_modal(modal)
+        await modal.wait()
+        if modal.value is None:
             return
-
-        new_dt = datetime.combine(new_date, new_time, tzinfo=TZ)
-        if new_dt <= now():
-            await interaction.followup.send("New time must be in the future!")
+        
+        mi = modal.interaction
+        new_dt = modal.value
+        if error := time_error(new_dt, puzzle.release_time):
+            await mi.response.send_message(error, ephemeral=True)
             return
-        if new_dt == puzzle.release_time:
-            await interaction.followup.send("No modification to time given!")
-            return
-
+        
+        await mi.response.defer()
         await self.puzzles.update_release(puzzle_id, new_dt)
         ts = int(new_dt.timestamp())
         await interaction.followup.send(f"Successfully changed release time of {puzzle_id} to <t:{ts}:f>!")
