@@ -125,7 +125,7 @@ class Admin(Cog):
             await interaction.response.send_message("Invalid week!", ephemeral=True)
             return
         if week < self.settings.week():
-            await interaction.response.send_message(f"Cannot add to a past week!", ephemeral=True)
+            await interaction.response.send_message(f"Cannot add puzzle to a past week!", ephemeral=True)
             return
 
         release_time = self.settings.release_datetime(week, type)
@@ -183,10 +183,10 @@ class Admin(Cog):
         puzzle_id = f"W{week}_{type}"
         puzzle = await self.puzzles.get_puzzle(puzzle_id)
         if puzzle is None:
-            await interaction.followup.send(f"No puzzle exists for {puzzle_id}!", epemeral=True)
+            await interaction.followup.send(f"No puzzle exists for {puzzle_id}!", ephemeral=True)
             return
         if puzzle.released:
-            await interaction.followup.send("Cannot delete puzzle that has been released!", epemeral=True)
+            await interaction.followup.send("Cannot delete puzzle that has been released!", ephemeral=True)
             return
 
         await self.puzzles.delete_puzzle(puzzle_id)
@@ -199,7 +199,7 @@ class Admin(Cog):
 
         puzzles = await self.puzzles.get_puzzles()
         if not puzzles:
-            await interaction.followup.send("No puzzles available!", epemeral=True)
+            await interaction.followup.send("No puzzles available!", ephemeral=True)
             return
 
         view = ListFilterView(puzzles)
@@ -227,10 +227,10 @@ class Admin(Cog):
         puzzle_id = f"W{week}_{type}"
         puzzle = await self.puzzles.get_puzzle(puzzle_id)
         if puzzle is None:
-            await interaction.response.send_message(f"No puzzle exists for {puzzle_id}!", epemeral=True)
+            await interaction.response.send_message(f"No puzzle exists for {puzzle_id}!", ephemeral=True)
             return
         if puzzle.released:
-            await interaction.response.send_message("Cannot reschedule puzzle that has been released!", epemeral=True)
+            await interaction.response.send_message("Cannot reschedule puzzle that has been released!", ephemeral=True)
             return
 
         modal = RescheduleModal(puzzle.release_time)
