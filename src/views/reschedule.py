@@ -51,10 +51,10 @@ class RescheduleConfirm(ConfirmView):
         self.choices.add_item(edit)
 
     def _preview_text(self) -> str:
+        if self.value < now():
+            return f"> 🚨 Will release immediately!\n"
         ts = int(self.value.timestamp())
-        if self.value <= now():
-            return f"> Will release now (<t:{int(now().timestamp())}:F>)\n"
-        return f"> Will release on <t:{ts}:F> (<t:{ts}:R>)\n"
+        return f"> 🔔 Will release on <t:{ts}:F> (<t:{ts}:R>)\n"
 
     async def _edit(self, interaction: discord.Interaction):
         modal = RescheduleModal(self.value)

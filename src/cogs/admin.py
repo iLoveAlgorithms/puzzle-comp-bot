@@ -143,7 +143,7 @@ class Admin(Cog):
                 )
             if not await confirm.prompt():
                 return
-            release_time = now()
+            release_time = max(confirm.value, now())
 
         puzzle_id = f"W{week}_{type}"
         if not await self.puzzles.add_puzzle(
