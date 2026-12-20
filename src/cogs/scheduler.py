@@ -38,7 +38,7 @@ class Scheduler(Cog):
             if channel is None:
                 return
             for puzzle in await self.puzzles.get_releases():
-                if not puzzle.puzzle_id.startswith(f"W{self.settings.week()}_"):
+                if not puzzle.id.startswith(f"W{self.settings.week()}_"):
                     continue
 
                 msg = self.release_message(puzzle)
