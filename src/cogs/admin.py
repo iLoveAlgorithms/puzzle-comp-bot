@@ -124,6 +124,9 @@ class Admin(Cog):
         if week > self.settings.weeks:
             await interaction.response.send_message("Invalid week!", ephemeral=True)
             return
+        if week < self.settings.week():
+            await interaction.response.send_message(f"Cannot add to a past week!", ephemeral=True)
+            return
 
         release_time = self.settings.release_datetime(week, type)
         if release_time is None:
@@ -135,11 +138,9 @@ class Admin(Cog):
 
         await interaction.response.defer()
         if release_time <= now():
-            confirm = RescheduleConfirm(interaction,
-                    "⚠️ The release time is in the past!",
-                    "Proceed?",
-                    release_time,
-                )
+            confirm = RescheduleConfirm(
+                interaction, "⚠️ The release time has passed!", "Proceed?", release_time
+            )
             if not await confirm.prompt():
                 return
             release_time = max(confirm.value, now())

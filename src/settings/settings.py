@@ -90,13 +90,13 @@ class Settings:
     def puzzle_types(self) -> list[str]:
         return list(dict.fromkeys(t for ts in self.schedule.values() for t in ts))
 
-    def week(self, curr: date | None = None) -> int | None:
+    def week(self, curr: date | None = None) -> int:
         if not self.is_setup:
-            return None
+            return 0
         curr = curr or now().date()
-        if curr < self.start_date or curr >= self.end_date:
-            return None
-        return (curr - self.start_date).days // 7 + 1
+        if curr < self.start_date:
+            return 0
+        return min((curr - self.start_date).days // 7 + 1, self.weeks + 1)
 
     def resolve_datetime(self, week: int, weekday: int, time: time) -> datetime:
         week_start = self.start_date + timedelta(weeks=week - 1)
