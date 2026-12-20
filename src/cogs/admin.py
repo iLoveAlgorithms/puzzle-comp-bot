@@ -9,8 +9,8 @@ from src.utils.timeutil import DATE_FORMAT, now, time_error
 from src.views import (
     CompConfirm,
     CompDetails,
-    ListFilterView,
     MessageConfirm,
+    PuzzleFilterView,
     RescheduleConfirm,
     RescheduleModal,
     TextConfirm,
@@ -229,8 +229,9 @@ class Admin(Cog):
             await interaction.followup.send("No puzzles available!")
             return
 
-        view = ListFilterView(puzzles)
-        await interaction.followup.send(embed=view.pages[0], view=view)
+        await interaction.followup.send(
+            view=PuzzleFilterView(interaction, puzzles, self.settings.week())
+        )
 
     # ---------- reschedule puzzle ----------
     @app_commands.command(
