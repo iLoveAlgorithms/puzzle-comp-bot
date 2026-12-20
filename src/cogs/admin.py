@@ -92,7 +92,6 @@ class Admin(Cog):
         if not self.settings.is_setup:
             await interaction.response.send_message("No comp running right now!", ephemeral=True)
             return
-
         await interaction.response.send_message(view=CompDetails(self.settings))
     # TODO: MAKE COMMANDS TO EDIT SETTINGS
     # IN THAT MODAL, ALSO SUPPORT MORE PUZZLE TYPES AND SCHEDULES
@@ -125,18 +124,24 @@ class Admin(Cog):
             await interaction.response.send_message("Invalid week!", ephemeral=True)
             return
         if week < self.settings.week():
-            await interaction.response.send_message(f"Cannot add puzzle to a past week!", ephemeral=True)
+            await interaction.response.send_message("Cannot add puzzle to a past week!", ephemeral=True)
             return
 
         release_time = self.settings.release_datetime(week, type)
         if release_time is None:
             await interaction.response.send_message(
                 f"Unknown puzzle type! Valid types: {', '.join(self.settings.puzzle_types)}",
-                ephemeral=True,
+                ephemeral=True
             )
             return
-
+            
         await interaction.response.defer()
+        puzzle_id = f"W{week}_{type}"
+        puzzle = await self.puzzles.get_puzzle(puzzle_id)
+        if puzzle is not None:
+            await interaction.followup.send(f"Puzzle for Week {week} {type} already exists!")
+            return
+
         if release_time <= now():
             confirm = RescheduleConfirm(
                 interaction, "⚠️ The release time has passed!", "Proceed?", release_time
@@ -145,14 +150,7 @@ class Admin(Cog):
                 return
             release_time = max(confirm.value, now())
 
-        puzzle_id = f"W{week}_{type}"
-        if not await self.puzzles.add_puzzle(
-            puzzle_id, image, answer, author, link, release_time
-        ):
-            await interaction.followup.send(
-                f"Puzzle for Week {week} {type} already exists!"
-            )
-            return
+        await self.puzzles.add_puzzle(puzzle_id, image, answer, author, link, release_time)
 
         await interaction.followup.send(
             f"Puzzle created! The ID for this puzzle is {puzzle_id}\n"
@@ -183,10 +181,10 @@ class Admin(Cog):
         puzzle_id = f"W{week}_{type}"
         puzzle = await self.puzzles.get_puzzle(puzzle_id)
         if puzzle is None:
-            await interaction.followup.send(f"No puzzle exists for {puzzle_id}!", ephemeral=True)
+            await interaction.followup.send(f"No puzzle exists for {puzzle_id}!")
             return
         if puzzle.released:
-            await interaction.followup.send("Cannot delete puzzle that has been released!", ephemeral=True)
+            await interaction.followup.send("Cannot delete puzzle that has been released!")
             return
 
         await self.puzzles.delete_puzzle(puzzle_id)
@@ -199,7 +197,7 @@ class Admin(Cog):
 
         puzzles = await self.puzzles.get_puzzles()
         if not puzzles:
-            await interaction.followup.send("No puzzles available!", ephemeral=True)
+            await interaction.followup.send("No puzzles available!")
             return
 
         view = ListFilterView(puzzles)

@@ -1,7 +1,5 @@
 from dataclasses import dataclass
-from zoneinfo import ZoneInfo
-from datetime import date, datetime, time, timedelta
-from psycopg.errors import UniqueViolation
+from datetime import datetime
 
 from src.db.database import Database
 
@@ -35,18 +33,15 @@ class PuzzleRepo:
         author: str,
         link: str | None,
         release_time: datetime,
-    ) -> bool:
-        try:
-            await self.db.execute(
-                """
-                INSERT INTO Puzzles (puzzle_id, image_url, answer, author, link, release_time)
-                VALUES (%s, %s, %s, %s, %s, %s)
-                """,
-                puzzle_id, image_url, answer, author, link, release_time
-            )
-        except UniqueViolation:
-            return False
-        return True
+    ):
+        await self.db.execute(
+            """
+            INSERT INTO Puzzles (puzzle_id, image_url, answer, author, link, release_time)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            ON CONFLICT DO NOTHING
+            """,
+            puzzle_id, image_url, answer, author, link, release_time
+        )
 
     async def get_puzzle(self, puzzle_id: str) -> Puzzle | None:
         row = await self.db.record(
@@ -61,7 +56,7 @@ class PuzzleRepo:
 
     async def get_puzzles(self) -> list[Puzzle]:
         rows = await self.db.records(
-            f"""
+            """
             SELECT puzzle_id, image_url, answer, author, link, release_time, released
             FROM Puzzles
             ORDER by release_time
@@ -80,7 +75,7 @@ class PuzzleRepo:
         )
         return [Puzzle(*r) for r in rows]
 
-    async def mark_released(self, puzzle_id: str) -> None:
+    async def mark_released(self, puzzle_id: str):
         await self.db.execute(
             """
             UPDATE Puzzles
@@ -100,7 +95,7 @@ class PuzzleRepo:
             """, release_time, puzzle_id
         )
 
-    async def delete_puzzle(self, puzzle_id: str) -> None:
+    async def delete_puzzle(self, puzzle_id: str):
         await self.db.execute(
             """
             DELETE FROM Puzzles
