@@ -153,7 +153,7 @@ class Admin(Cog):
 
         await interaction.followup.send(
             f"Puzzle created! The ID for this puzzle is {puzzle_id}\n"
-            f"Puzzle will release at <t:{int(release_time.timestamp())}:f>"
+            f"Puzzle will release on <t:{int(release_time.timestamp())}:F>"
         )
 
     # ---------- delete puzzle ----------
@@ -245,7 +245,7 @@ class Admin(Cog):
         await mi.response.defer()
         await self.puzzles.update_release(puzzle_id, new_dt)
         ts = int(new_dt.timestamp())
-        await interaction.followup.send(f"Successfully changed release time of {puzzle_id} to <t:{ts}:f>!")
+        await interaction.followup.send(f"Successfully changed release time of {puzzle_id} to <t:{ts}:F>!")
 
         default = f"Week {week}'s {type} will now release at <t:{ts}:F> because of..."
         notice = MessageConfirm(interaction, "Notify competitors?", default)
