@@ -5,6 +5,7 @@
     "release_time": "17:00",
     "channel_id": 1579309272095793213,
     "reminder_hours": 24,
+    "reminder_channel": 1584353826985480342,
     "schedule": {
         "Monday": ["Logic", "Rebus"],
         "Tuesday": [],

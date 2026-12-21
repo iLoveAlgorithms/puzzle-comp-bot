@@ -27,6 +27,7 @@ class Settings:
     release_time: time
     channel_id: int
     reminder: timedelta | None
+    reminder_channel: int
     schedule: dict[str, list[str]]
 
     # DEFAULT MESSAGE
@@ -40,6 +41,7 @@ class Settings:
         "release_time",
         "channel_id",
         "reminder",
+        "reminder_channel",
         "schedule",
     )
 
@@ -150,6 +152,7 @@ class Settings:
         self.reminder = (
             timedelta(hours=s["reminder_hours"]) if s["reminder_hours"] else None
         )
+        self.reminder_channel = s["reminder_channel"]
         self.schedule = s["schedule"]
 
     def _save(self) -> None:
@@ -162,6 +165,7 @@ class Settings:
             "reminder_hours": int(self.reminder.total_seconds() // 3600)
             if self.reminder
             else None,
+            "reminder_channel": self.reminder_channel,
             "schedule": self.schedule,
         }
         tmp = SETTINGS_PATH.with_suffix(".json.tmp")
