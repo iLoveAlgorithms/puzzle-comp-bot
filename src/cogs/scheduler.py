@@ -25,7 +25,7 @@ class Scheduler(Cog):
 
     def release_message(self, puzzle):
         return (
-            f"## WEEK {puzzle.week} {puzzle.type}\n"
+            f"## Week {puzzle.week} {puzzle.type}\n"
             "**NO SPOILERS PLEASE**\n"
             f'Submit your answer by dming bot "guess {puzzle.id} {{youranswer}}"\n'
             "You can ask for hints once top 5 has been taken - you will be notified!\n"
@@ -60,11 +60,11 @@ class Scheduler(Cog):
 
     # ---------- reminders ----------
     def schedule_reminder(self):
-        s = self.comp
-        if not s.is_setup or not s.reminder:
+        c = self.comp
+        if not c.is_setup or not c.reminder:
             self.send_reminder.cancel()
             return
-        fire_time = (datetime.combine(now().date(), s.release_time) - s.reminder).time()
+        fire_time = (datetime.combine(now().date(), c.release_time) - c.reminder).time()
         self.send_reminder.change_interval(time=fire_time.replace(tzinfo=TZ))
         if self.send_reminder.is_running():
             self.send_reminder.restart()
@@ -74,17 +74,17 @@ class Scheduler(Cog):
     @tasks.loop(time=time(hour=17, tzinfo=TZ))
     async def send_reminder(self):
         try:
-            s = self.comp
-            if not s.is_setup:  # Safety net
+            c = self.comp
+            if not c.is_setup:  # Safety net
                 return
             channel = self.bot.get_channel(int(self.comp.reminder_channel))
-            if channel is None or s.reminder is None:
+            if channel is None or c.reminder is None:
                 return
 
-            due = now() + s.reminder
-            week = s.week(due.date())
-            options = s.schedule[DAYS[due.weekday()]]
-            if not options or not 1 <= week <= s.weeks:
+            due = now() + c.reminder
+            week = c.week(due.date())
+            options = c.schedule[DAYS[due.weekday()]]
+            if not options or not 1 <= week <= c.weeks:
                 return
 
             for type in options:
@@ -92,7 +92,7 @@ class Scheduler(Cog):
                     return
 
             await channel.send(
-                f"Week {week}'s {DAYS[due.weekday()]} puzzle releases in {s.reminder.total_seconds() // 3600} hours!\n"
+                f"Week {week}'s {DAYS[due.weekday()]} puzzle releases in {c.reminder.total_seconds() // 3600} hours!\n"
                 "Use /add_puzzle to add the puzzle!"
             )
         except Exception:  # noqa: BLE001
