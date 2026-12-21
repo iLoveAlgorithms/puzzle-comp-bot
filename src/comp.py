@@ -9,6 +9,7 @@ from enum import Enum, auto
 from pathlib import Path
 from typing import Any, ClassVar, Self
 
+from src.config import config
 from src.utils.timeutil import DAYS, TZ, now
 
 COMP_PATH = Path("data/comp.json")
@@ -17,9 +18,9 @@ DEFAULTS = {
     "start_date": None,
     "weeks": 10,
     "release_time": "17:00",
-    "channel_id": 1579309272095793213,
+    "channel_id": config["CHANNEL_ID"],
     "reminder_hours": 24,
-    "reminder_channel": 1584353826985480342,
+    "reminder_channel": config["REMINDER_CHANNEL"],
     "schedule": {
         "Monday": ["Logic", "Rebus"],
         "Tuesday": [],
