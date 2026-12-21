@@ -21,8 +21,9 @@ class ConfirmView(ui.LayoutView):
         self.choices = ui.ActionRow(self.yes, self.no)
 
         self.add_item(
-            ui.Container(*items, ui.Separator(), self.choices),
-            accent_colour=Colour.random(),
+            ui.Container(
+                *items, ui.Separator(), self.choices, accent_colour=Colour.random()
+            ),
         )
 
     async def prompt(self) -> bool | None:
