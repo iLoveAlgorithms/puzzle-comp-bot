@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from datetime import date, datetime, time, timedelta
 from enum import Enum, auto
 from pathlib import Path
@@ -27,6 +28,7 @@ class Settings:
     release_time: time
     channel_id: int
     reminder: timedelta | None
+    reminder_channel: int
     schedule: dict[str, list[str]]
 
     # DEFAULT MESSAGE
@@ -40,12 +42,14 @@ class Settings:
         "release_time",
         "channel_id",
         "reminder",
+        "reminder_channel",
         "schedule",
     )
 
     def __new__(cls) -> Self:
         if cls._instance is None:
             inst = super().__new__(cls)
+            inst._listeners = []
             inst._load()
             cls._instance = inst
         return cls._instance
@@ -121,6 +125,14 @@ class Settings:
         for key, value in changes.items():
             setattr(self, key, value)
         self._save()
+        for fn in self._listeners:
+            fn()
+
+    def subscribe(self, fn: Callable[[], None]) -> None:
+        self._listeners.append(fn)
+
+    def unsubscribe(self, fn: Callable[[], None]) -> None:
+        self._listeners.remove(fn)
 
     def start(self, name: str, start_date: date) -> bool:
         if self.is_setup:
@@ -150,6 +162,7 @@ class Settings:
         self.reminder = (
             timedelta(hours=s["reminder_hours"]) if s["reminder_hours"] else None
         )
+        self.reminder_channel = s["reminder_channel"]
         self.schedule = s["schedule"]
 
     def _save(self) -> None:
@@ -162,6 +175,7 @@ class Settings:
             "reminder_hours": int(self.reminder.total_seconds() // 3600)
             if self.reminder
             else None,
+            "reminder_channel": self.reminder_channel,
             "schedule": self.schedule,
         }
         tmp = SETTINGS_PATH.with_suffix(".json.tmp")

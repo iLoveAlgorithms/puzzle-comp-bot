@@ -32,7 +32,8 @@ def comp_items(
             f"**⌚  Release time:** <t:{timestamp}:t>\n"
             f"**📢  Channel:** <#{settings.channel_id}>\n"
             f"**🔔  Reminders:** {reminders}\n"
-            f"**📅  Schedule:** {len(days)} puzzles per week\n"
+            f"**📖  Reminder channel:** <#{settings.reminder_channel}>\n"
+            f"**🗓️  Schedule:** {len(days)} puzzles per week\n"
             f"{schedule}\n"
         ),
     ]
