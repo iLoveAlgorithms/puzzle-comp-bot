@@ -11,17 +11,17 @@ from src.utils.timeutil import DAYS, TZ, now
 class Scheduler(Cog):
     def __init__(self, bot):
         self.bot = bot
-        self.settings = bot.settings
+        self.comp = bot.comp
         self.puzzles = PuzzleRepo(bot.db)
 
     async def cog_load(self):
         self.release_puzzles.start()
-        self.settings.subscribe(self.schedule_reminder)
+        self.comp.subscribe(self.schedule_reminder)
         self.schedule_reminder()
 
     def cog_unload(self):
         self.release_puzzles.cancel()
-        self.settings.unsubscribe(self.schedule_reminder)
+        self.comp.unsubscribe(self.schedule_reminder)
 
     def release_message(self, puzzle):
         return (
@@ -37,13 +37,13 @@ class Scheduler(Cog):
     @tasks.loop(minutes=1)
     async def release_puzzles(self):
         try:
-            if not self.settings.is_setup:
+            if not self.comp.is_setup:
                 return
-            channel = self.bot.get_channel(int(self.settings.channel_id))
+            channel = self.bot.get_channel(int(self.comp.channel_id))
             if channel is None:
                 return
             for puzzle in await self.puzzles.get_releases():
-                if not puzzle.id.startswith(f"W{self.settings.week()}_"):
+                if not puzzle.id.startswith(f"W{self.comp.week()}_"):
                     continue
 
                 msg = self.release_message(puzzle)
@@ -60,7 +60,7 @@ class Scheduler(Cog):
 
     # ---------- reminders ----------
     def schedule_reminder(self):
-        s = self.settings
+        s = self.comp
         if not s.is_setup or not s.reminder:
             self.send_reminder.cancel()
             return
@@ -74,10 +74,10 @@ class Scheduler(Cog):
     @tasks.loop(time=time(hour=17, tzinfo=TZ))
     async def send_reminder(self):
         try:
-            s = self.settings
+            s = self.comp
             if not s.is_setup:  # Safety net
                 return
-            channel = self.bot.get_channel(int(self.settings.reminder_channel))
+            channel = self.bot.get_channel(int(self.comp.reminder_channel))
             if channel is None or s.reminder is None:
                 return
 

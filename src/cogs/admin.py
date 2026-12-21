@@ -19,7 +19,7 @@ from src.views import (
 class Admin(Cog):
     def __init__(self, bot):
         self.bot = bot
-        self.settings = bot.settings
+        self.comp = bot.comp
         self.puzzles = PuzzleRepo(bot.db)
 
     @Cog.listener()
@@ -39,7 +39,7 @@ class Admin(Cog):
         name: app_commands.Range[str, 1, 64],
         start_date: app_commands.Range[str, 3, 5],
     ):
-        if self.settings.is_setup:
+        if self.comp.is_setup:
             await interaction.response.send_message(
                 "Only 1 comp can run at a time! End the current comp to start a new one",
                 ephemeral=True,
@@ -65,11 +65,11 @@ class Admin(Cog):
             )
             return
 
-        if not await CompConfirm(interaction, self.settings, name, start).prompt():
+        if not await CompConfirm(interaction, self.comp, name, start).prompt():
             return
 
         # Check that a different comp hadn't just begun
-        if not self.settings.start(name, start):
+        if not self.comp.start(name, start):
             await interaction.followup.send(
                 content="Not started since different comp has begun!"
             )
@@ -77,7 +77,7 @@ class Admin(Cog):
 
         await interaction.followup.send(
             f"## ✅ {name} WOPC is setup!\n"
-            f"**Status: {self.settings.status_text}\n"
+            f"**Status: {self.comp.status_text}\n"
             "Make sure to add puzzles!**"
         )
         # TODO Setup tasks loop
@@ -86,29 +86,29 @@ class Admin(Cog):
     @app_commands.command(name="end_comp", description="End a running comp")
     # @commands.has_role(EXEC_ID)
     async def end_comp(self, interaction: Interaction):
-        if not self.settings.is_setup:
+        if not self.comp.is_setup:
             await interaction.response.send_message("No comp to end!", ephemeral=True)
             return
         # self.schedule_reminder(None)
         if not await TextConfirm(
             interaction,
             "Are you sure you want to end comp?\n"
-            f"**Status: {self.settings.status_text}**\n",
+            f"**Status: {self.comp.status_text}**\n",
         ).prompt():
             return
-        self.settings.end()
+        self.comp.end()
         await interaction.followup.send("Comp ended.")
 
     # ---------- comp details ----------
     @app_commands.command(name="comp_details", description="Get comp details")
     # @commands.has_role(EXEC_ID)
     async def comp_details(self, interaction: Interaction):
-        if not self.settings.is_setup:
+        if not self.comp.is_setup:
             await interaction.response.send_message(
                 "No comp running right now!", ephemeral=True
             )
             return
-        await interaction.response.send_message(view=CompDetails(self.settings))
+        await interaction.response.send_message(view=CompDetails(self.comp))
 
     # TODO: MAKE COMMANDS TO EDIT SETTINGS
     # IN THAT MODAL, ALSO SUPPORT MORE PUZZLE TYPES AND SCHEDULES
@@ -134,24 +134,24 @@ class Admin(Cog):
         writer: str,
         link: str | None = None,
     ):
-        if not self.settings.is_setup:
+        if not self.comp.is_setup:
             await interaction.response.send_message(
                 "No comp running! Start a comp to add puzzles", ephemeral=True
             )
             return
-        if week > self.settings.weeks:
+        if week > self.comp.weeks:
             await interaction.response.send_message("Invalid week!", ephemeral=True)
             return
-        if week < self.settings.week():
+        if week < self.comp.week():
             await interaction.response.send_message(
                 "Cannot add puzzle to a past week!", ephemeral=True
             )
             return
 
-        release_time = self.settings.release_datetime(week, type)
+        release_time = self.comp.release_datetime(week, type)
         if release_time is None:
             await interaction.response.send_message(
-                f"Unknown puzzle type! Valid types: {', '.join(self.settings.puzzle_types)}",
+                f"Unknown puzzle type! Valid types: {', '.join(self.comp.puzzle_types)}",
                 ephemeral=True,
             )
             return
@@ -196,10 +196,10 @@ class Admin(Cog):
         week: app_commands.Range[int, 1, 52],
         type: str,
     ):
-        if not self.settings.is_setup:
+        if not self.comp.is_setup:
             await interaction.response.send_message("No comp running!", ephemeral=True)
             return
-        if week > self.settings.weeks:
+        if week > self.comp.weeks:
             await interaction.response.send_message("Invalid week!", ephemeral=True)
             return
 
@@ -230,7 +230,7 @@ class Admin(Cog):
 
         await interaction.followup.send(
             view=PuzzlePagesView(
-                interaction, puzzles, self.settings.weeks, self.settings.week()
+                interaction, puzzles, self.comp.weeks, self.comp.week()
             )
         )
 
@@ -248,10 +248,10 @@ class Admin(Cog):
         week: app_commands.Range[int, 1, 52],
         type: str,
     ):
-        if not self.settings.is_setup:
+        if not self.comp.is_setup:
             await interaction.response.send_message("No comp running!", ephemeral=True)
             return
-        if week > self.settings.weeks:
+        if week > self.comp.weeks:
             await interaction.response.send_message("Invalid week!", ephemeral=True)
             return
 
@@ -292,7 +292,7 @@ class Admin(Cog):
         if not await notice.prompt():
             return
 
-        channel = self.bot.get_channel(int(self.settings.channel_id))
+        channel = self.bot.get_channel(int(self.comp.channel_id))
         if channel is None:
             await mi.followup.send(content="Couldn't find announcement channel!")
             return
@@ -305,7 +305,7 @@ class Admin(Cog):
     ) -> list[app_commands.Choice[str]]:
         return [
             app_commands.Choice(name=t, value=t)
-            for t in self.settings.puzzle_types
+            for t in self.comp.puzzle_types
             if current.lower() in t.lower()
         ][:25]
 

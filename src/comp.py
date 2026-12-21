@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import copy
 import json
+import traceback
 from collections.abc import Callable
 from datetime import date, datetime, time, timedelta
 from enum import Enum, auto
@@ -9,7 +11,25 @@ from typing import Any, ClassVar, Self
 
 from src.utils.timeutil import DAYS, TZ, now
 
-SETTINGS_PATH = Path(__file__).with_name("settings.json")
+COMP_PATH = Path("data/comp.json")
+DEFAULTS = {
+    "name": None,
+    "start_date": None,
+    "weeks": 10,
+    "release_time": "17:00",
+    "channel_id": 1579309272095793213,
+    "reminder_hours": 24,
+    "reminder_channel": 1584353826985480342,
+    "schedule": {
+        "Monday": ["Logic", "Rebus"],
+        "Tuesday": [],
+        "Wednesday": ["Cryptic"],
+        "Thursday": [],
+        "Friday": ["Minipuzz"],
+        "Saturday": [],
+        "Sunday": [],
+    },
+}
 
 
 class Status(Enum):
@@ -19,8 +39,8 @@ class Status(Enum):
     ACTIVE = auto()
 
 
-class Settings:
-    _instance: ClassVar[Settings | None] = None
+class Comp:
+    _instance: ClassVar[Comp | None] = None
 
     name: str | None
     start_date: date | None
@@ -30,6 +50,7 @@ class Settings:
     reminder: timedelta | None
     reminder_channel: int
     schedule: dict[str, list[str]]
+    _listeners: list[Callable[[], None]]
 
     # DEFAULT MESSAGE
     # PING ROLE
@@ -117,7 +138,7 @@ class Settings:
                 return self.resolve_datetime(week, DAYS.index(day), self.release_time)
         return None
 
-    # ---------- update settings ----------
+    # ---------- update  ----------
     def update(self, **changes: Any) -> None:
         invalid = set(changes) - set(self._FIELDS)
         if invalid:
@@ -126,13 +147,17 @@ class Settings:
             setattr(self, key, value)
         self._save()
         for fn in self._listeners:
-            fn()
+            try:
+                fn()
+            except Exception:  # noqa: BLE001
+                traceback.print_exc()
 
     def subscribe(self, fn: Callable[[], None]) -> None:
         self._listeners.append(fn)
 
     def unsubscribe(self, fn: Callable[[], None]) -> None:
-        self._listeners.remove(fn)
+        if fn in self._listeners:
+            self._listeners.remove(fn)
 
     def start(self, name: str, start_date: date) -> bool:
         if self.is_setup:
@@ -146,12 +171,15 @@ class Settings:
         self.update(name=None, start_date=None)
         return True
 
-    def reload(self) -> None:
-        self._load()
+    # def reload(self) -> None:
+    #     self._load()
 
     # ---------- persistence ----------
     def _load(self) -> None:
-        s = json.loads(SETTINGS_PATH.read_text())
+        if COMP_PATH.exists():
+            s = json.loads(COMP_PATH.read_text())
+        else:
+            s = copy.deepcopy(DEFAULTS)
         self.name = s["name"]
         self.start_date = (
             date.fromisoformat(s["start_date"]) if s["start_date"] else None
@@ -166,6 +194,7 @@ class Settings:
         self.schedule = s["schedule"]
 
     def _save(self) -> None:
+        COMP_PATH.parent.mkdir(parents=True, exist_ok=True)  # if data/ doesn't exist
         payload = {
             "name": self.name,
             "start_date": self.start_date.isoformat() if self.start_date else None,
@@ -178,6 +207,6 @@ class Settings:
             "reminder_channel": self.reminder_channel,
             "schedule": self.schedule,
         }
-        tmp = SETTINGS_PATH.with_suffix(".json.tmp")
+        tmp = COMP_PATH.with_suffix(".json.tmp")
         tmp.write_text(json.dumps(payload, indent=2))
-        tmp.replace(SETTINGS_PATH)  # atomic swap
+        tmp.replace(COMP_PATH)  # atomic swap
