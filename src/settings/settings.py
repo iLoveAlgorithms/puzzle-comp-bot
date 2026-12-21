@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from datetime import date, datetime, time, timedelta
 from enum import Enum, auto
 from pathlib import Path
@@ -48,6 +49,7 @@ class Settings:
     def __new__(cls) -> Self:
         if cls._instance is None:
             inst = super().__new__(cls)
+            inst._listeners = []
             inst._load()
             cls._instance = inst
         return cls._instance
@@ -123,6 +125,14 @@ class Settings:
         for key, value in changes.items():
             setattr(self, key, value)
         self._save()
+        for fn in self._listeners:
+            fn()
+
+    def subscribe(self, fn: Callable[[], None]) -> None:
+        self._listeners.append(fn)
+
+    def unsubscribe(self, fn: Callable[[], None]) -> None:
+        self._listeners.remove(fn)
 
     def start(self, name: str, start_date: date) -> bool:
         if self.is_setup:
