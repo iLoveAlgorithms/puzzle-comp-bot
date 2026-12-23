@@ -166,7 +166,7 @@ class Comp:
         return None
 
     def release_message(self, puzzle) -> str:
-        link = f"💻 Interactive version:\n{puzzle.link}\n" if puzzle.link else ""
+        link = f"💻 Interactive version:\n<{puzzle.link}>\n" if puzzle.link else ""
         values = {
             "week": puzzle.week,
             "type": puzzle.type,
