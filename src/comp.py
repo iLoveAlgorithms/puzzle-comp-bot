@@ -131,7 +131,7 @@ class Comp:
             return "No comp running!"
         if week > self.weeks:
             return "Invalid week!"
-        if week < self.comp.week():
+        if week < self.week():
             return "Week has already passed!"
         return None
 
