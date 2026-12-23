@@ -3,9 +3,9 @@ from glob import glob
 import discord
 from discord.ext import commands
 
+from src.comp import Comp
 from src.config import config
 from src.db import Database
-from src.settings import Settings
 
 PREFIX = "!"
 intents = discord.Intents.all()
@@ -16,7 +16,7 @@ class Bot(commands.Bot):
         super().__init__(command_prefix=PREFIX, intents=intents)
         # self.session = None
         self.db = Database()
-        self.settings = Settings()
+        self.comp = Comp()
 
     async def setup_hook(self):
         await self.db.open()

@@ -1,5 +1,5 @@
 import discord
-from discord import Interaction, ui
+from discord import Colour, Interaction, ui
 
 
 class ConfirmView(ui.LayoutView):
@@ -20,7 +20,11 @@ class ConfirmView(ui.LayoutView):
         self.no.callback = self._no
         self.choices = ui.ActionRow(self.yes, self.no)
 
-        self.add_item(ui.Container(*items, ui.Separator(), self.choices))
+        self.add_item(
+            ui.Container(
+                *items, ui.Separator(), self.choices, accent_colour=Colour.random()
+            ),
+        )
 
     async def prompt(self) -> bool | None:
         if self.interaction.response.is_done():
@@ -71,4 +75,4 @@ class ConfirmView(ui.LayoutView):
 
 class TextConfirm(ConfirmView):
     def __init__(self, interaction: Interaction, text: str, *, timeout: float = 120):
-        super().__init__(interaction, ui.TextDisplay(f"### {text}"), timeout=timeout)
+        super().__init__(interaction, ui.TextDisplay(f"## {text}"), timeout=timeout)

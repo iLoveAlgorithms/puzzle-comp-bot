@@ -19,6 +19,9 @@ secrets.yaml
 # Database Build Content
 postgres_data/
 
+# Runtime state
+data/
+
 # Distribution / packaging
 .Python
 build/

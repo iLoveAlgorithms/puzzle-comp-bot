@@ -1,15 +1,50 @@
 from __future__ import annotations
 
+import copy
 import json
+import re
+import traceback
 from collections.abc import Callable
 from datetime import date, datetime, time, timedelta
 from enum import Enum, auto
 from pathlib import Path
 from typing import Any, ClassVar, Self
 
+from src.config import config
 from src.utils.timeutil import DAYS, TZ, now
 
-SETTINGS_PATH = Path(__file__).with_name("settings.json")
+COMP_PATH = Path("data/comp.json")
+DEFAULTS = {
+    "name": None,
+    "start_date": None,
+    "weeks": 10,
+    "release_time": "17:00",
+    "channel_id": int(config["CHANNEL_ID"]),
+    "reminder_hours": 24,
+    "reminder_channel": int(config["REMINDER_CHANNEL"]),
+    "schedule": {
+        "Monday": ["Logic", "Rebus"],
+        "Tuesday": [],
+        "Wednesday": ["Cryptic"],
+        "Thursday": [],
+        "Friday": ["Minipuzz"],
+        "Saturday": [],
+        "Sunday": [],
+    },
+    "release_text": (
+        "## Week {week} {type}\n"
+        "**NO SPOILERS PLEASE**\n"
+        'Submit your answer by dming bot "/submit with [youranswer]"\n'
+        "You can ask for hints once top 5 has been taken - you will be notified!\n"
+        "TODO: POINTS SYSTEM\n"
+        "{link}"
+        "-----\n"
+    ),
+    "reminder_text": (
+        "Week {week}'s {day} puzzle releases in {hours} hours!\n"
+        "Use /add_puzzle to add the puzzle!"
+    ),
+}
 
 
 class Status(Enum):
@@ -19,8 +54,8 @@ class Status(Enum):
     ACTIVE = auto()
 
 
-class Settings:
-    _instance: ClassVar[Settings | None] = None
+class Comp:
+    _instance: ClassVar[Comp | None] = None
 
     name: str | None
     start_date: date | None
@@ -30,8 +65,10 @@ class Settings:
     reminder: timedelta | None
     reminder_channel: int
     schedule: dict[str, list[str]]
+    release_text: str
+    reminder_text: str
+    _listeners: list[Callable[[], None]]
 
-    # DEFAULT MESSAGE
     # PING ROLE
     # POINTS SCORING SYSTEM
 
@@ -44,6 +81,8 @@ class Settings:
         "reminder",
         "reminder_channel",
         "schedule",
+        "release_message",
+        "reminder_message",
     )
 
     def __new__(cls) -> Self:
@@ -104,6 +143,15 @@ class Settings:
             return 0
         return min((curr - self.start_date).days // 7 + 1, self.weeks + 1)
 
+    def week_error(self, week: int) -> str | None:
+        if not self.is_setup:
+            return "No comp running!"
+        if week > self.weeks:
+            return "Invalid week!"
+        if week < self.week():
+            return "Week has already passed!"
+        return None
+
     def resolve_datetime(self, week: int, weekday: int, time: time) -> datetime:
         week_start = self.start_date + timedelta(weeks=week - 1)
         day = week_start + timedelta(days=weekday)
@@ -117,7 +165,31 @@ class Settings:
                 return self.resolve_datetime(week, DAYS.index(day), self.release_time)
         return None
 
-    # ---------- update settings ----------
+    def release_message(self, puzzle) -> str:
+        link = f"💻 Interactive version:\n<{puzzle.link}>\n" if puzzle.link else ""
+        values = {
+            "week": puzzle.week,
+            "type": puzzle.type,
+            "id": puzzle.id,
+            "writer": puzzle.writer,
+            "link": link,
+            "comp": self.name,
+        }
+        return re.sub(
+            r"\{(\w+)\}", lambda m: str(values.get(m[1], m[0])), self.release_text
+        )
+
+    def reminder_message(self, due) -> str:
+        values = {
+            "week": self.week(due.date()),
+            "day": DAYS[due.weekday()],
+            "hours": self.reminder.total_seconds() // 3600,
+        }
+        return re.sub(
+            r"\{(\w+)\}", lambda m: str(values.get(m[1], m[0])), self.release_text
+        )
+
+    # ---------- update  ----------
     def update(self, **changes: Any) -> None:
         invalid = set(changes) - set(self._FIELDS)
         if invalid:
@@ -126,13 +198,17 @@ class Settings:
             setattr(self, key, value)
         self._save()
         for fn in self._listeners:
-            fn()
+            try:
+                fn()
+            except Exception:  # noqa: BLE001
+                traceback.print_exc()
 
     def subscribe(self, fn: Callable[[], None]) -> None:
         self._listeners.append(fn)
 
     def unsubscribe(self, fn: Callable[[], None]) -> None:
-        self._listeners.remove(fn)
+        if fn in self._listeners:
+            self._listeners.remove(fn)
 
     def start(self, name: str, start_date: date) -> bool:
         if self.is_setup:
@@ -146,26 +222,32 @@ class Settings:
         self.update(name=None, start_date=None)
         return True
 
-    def reload(self) -> None:
-        self._load()
+    # def reload(self) -> None:
+    #     self._load()
 
     # ---------- persistence ----------
     def _load(self) -> None:
-        s = json.loads(SETTINGS_PATH.read_text())
-        self.name = s["name"]
+        if COMP_PATH.exists():
+            c = json.loads(COMP_PATH.read_text())
+        else:
+            c = copy.deepcopy(DEFAULTS)
+        self.name = c["name"]
         self.start_date = (
-            date.fromisoformat(s["start_date"]) if s["start_date"] else None
+            date.fromisoformat(c["start_date"]) if c["start_date"] else None
         )
-        self.weeks = s["weeks"]
-        self.release_time = time.fromisoformat(s["release_time"])
-        self.channel_id = s["channel_id"]
+        self.weeks = c["weeks"]
+        self.release_time = time.fromisoformat(c["release_time"])
+        self.channel_id = c["channel_id"]
         self.reminder = (
-            timedelta(hours=s["reminder_hours"]) if s["reminder_hours"] else None
+            timedelta(hours=c["reminder_hours"]) if c["reminder_hours"] else None
         )
-        self.reminder_channel = s["reminder_channel"]
-        self.schedule = s["schedule"]
+        self.reminder_channel = c["reminder_channel"]
+        self.schedule = c["schedule"]
+        self.release_text = c["release_text"]
+        self.reminder_text = c["reminder_text"]
 
     def _save(self) -> None:
+        COMP_PATH.parent.mkdir(parents=True, exist_ok=True)  # if data/ doesn't exist
         payload = {
             "name": self.name,
             "start_date": self.start_date.isoformat() if self.start_date else None,
@@ -177,7 +259,9 @@ class Settings:
             else None,
             "reminder_channel": self.reminder_channel,
             "schedule": self.schedule,
+            "release_text": self.release_text,
+            "reminder_text": self.reminder_text,
         }
-        tmp = SETTINGS_PATH.with_suffix(".json.tmp")
+        tmp = COMP_PATH.with_suffix(".json.tmp")
         tmp.write_text(json.dumps(payload, indent=2))
-        tmp.replace(SETTINGS_PATH)  # atomic swap
+        tmp.replace(COMP_PATH)  # atomic swap

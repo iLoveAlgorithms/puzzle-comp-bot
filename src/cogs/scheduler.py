@@ -11,44 +11,32 @@ from src.utils.timeutil import DAYS, TZ, now
 class Scheduler(Cog):
     def __init__(self, bot):
         self.bot = bot
-        self.settings = bot.settings
+        self.comp = bot.comp
         self.puzzles = PuzzleRepo(bot.db)
 
     async def cog_load(self):
         self.release_puzzles.start()
-        self.settings.subscribe(self.schedule_reminder)
+        self.comp.subscribe(self.schedule_reminder)
         self.schedule_reminder()
 
     def cog_unload(self):
         self.release_puzzles.cancel()
-        self.settings.unsubscribe(self.schedule_reminder)
-
-    def release_message(self, puzzle):
-        return (
-            f"## WEEK {puzzle.week} {puzzle.type}\n"
-            "**NO SPOILERS PLEASE**\n"
-            f'Submit your answer by dming bot "guess {puzzle.id} {{youranswer}}"\n'
-            "You can ask for hints once top 5 has been taken - you will be notified!\n"
-            "TODO: POINTS SYSTEM\n"
-            "-----\n"
-        )
+        self.comp.unsubscribe(self.schedule_reminder)
 
     # ---------- Release puzzles ----------
     @tasks.loop(minutes=1)
     async def release_puzzles(self):
         try:
-            if not self.settings.is_setup:
+            if not self.comp.is_setup:
                 return
-            channel = self.bot.get_channel(int(self.settings.channel_id))
+            channel = self.bot.get_channel(int(self.comp.channel_id))
             if channel is None:
                 return
             for puzzle in await self.puzzles.get_releases():
-                if not puzzle.id.startswith(f"W{self.settings.week()}_"):
+                if not puzzle.id.startswith(f"W{self.comp.week()}_"):
                     continue
 
-                msg = self.release_message(puzzle)
-
-                await channel.send(msg)
+                await channel.send(self.comp.release_message(puzzle))
                 await channel.send(puzzle.url)
                 await self.puzzles.mark_released(puzzle.id)
         except Exception:  # noqa: BLE001
@@ -60,11 +48,11 @@ class Scheduler(Cog):
 
     # ---------- reminders ----------
     def schedule_reminder(self):
-        s = self.settings
-        if not s.is_setup or not s.reminder:
+        c = self.comp
+        if not c.is_setup or not c.reminder:
             self.send_reminder.cancel()
             return
-        fire_time = (datetime.combine(now().date(), s.release_time) - s.reminder).time()
+        fire_time = (datetime.combine(now().date(), c.release_time) - c.reminder).time()
         self.send_reminder.change_interval(time=fire_time.replace(tzinfo=TZ))
         if self.send_reminder.is_running():
             self.send_reminder.restart()
@@ -74,27 +62,24 @@ class Scheduler(Cog):
     @tasks.loop(time=time(hour=17, tzinfo=TZ))
     async def send_reminder(self):
         try:
-            s = self.settings
-            if not s.is_setup:  # Safety net
+            c = self.comp
+            if not c.is_setup:  # Safety net
                 return
-            channel = self.bot.get_channel(int(self.settings.reminder_channel))
-            if channel is None or s.reminder is None:
+            channel = self.bot.get_channel(int(self.comp.reminder_channel))
+            if channel is None or c.reminder is None:
                 return
 
-            due = now() + s.reminder
-            week = s.week(due.date())
-            options = s.schedule[DAYS[due.weekday()]]
-            if not options or not 1 <= week <= s.weeks:
+            due = now() + c.reminder
+            week = c.week(due.date())
+            options = c.schedule[DAYS[due.weekday()]]
+            if not options or not 1 <= week <= c.weeks:
                 return
 
             for type in options:
                 if await self.puzzles.get_puzzle(f"W{week}_{type}"):
                     return
 
-            await channel.send(
-                f"Week {week}'s {DAYS[due.weekday()]} puzzle releases in {s.reminder.total_seconds() // 3600} hours!\n"
-                "Use /add_puzzle to add the puzzle!"
-            )
+            await channel.send(self.comp.reminder_message(due))
         except Exception:  # noqa: BLE001
             traceback.print_exc()
 
