@@ -23,16 +23,6 @@ class Scheduler(Cog):
         self.release_puzzles.cancel()
         self.comp.unsubscribe(self.schedule_reminder)
 
-    def release_message(self, puzzle):
-        return (
-            f"## Week {puzzle.week} {puzzle.type}\n"
-            "**NO SPOILERS PLEASE**\n"
-            f'Submit your answer by dming bot "guess {puzzle.id} {{youranswer}}"\n'
-            "You can ask for hints once top 5 has been taken - you will be notified!\n"
-            "TODO: POINTS SYSTEM\n"
-            "-----\n"
-        )
-
     # ---------- Release puzzles ----------
     @tasks.loop(minutes=1)
     async def release_puzzles(self):
@@ -46,9 +36,7 @@ class Scheduler(Cog):
                 if not puzzle.id.startswith(f"W{self.comp.week()}_"):
                     continue
 
-                msg = self.release_message(puzzle)
-
-                await channel.send(msg)
+                await channel.send(self.comp.release_message(puzzle))
                 await channel.send(puzzle.url)
                 await self.puzzles.mark_released(puzzle.id)
         except Exception:  # noqa: BLE001
@@ -91,10 +79,7 @@ class Scheduler(Cog):
                 if await self.puzzles.get_puzzle(f"W{week}_{type}"):
                     return
 
-            await channel.send(
-                f"Week {week}'s {DAYS[due.weekday()]} puzzle releases in {c.reminder.total_seconds() // 3600} hours!\n"
-                "Use /add_puzzle to add the puzzle!"
-            )
+            await channel.send(self.comp.reminder_message(due))
         except Exception:  # noqa: BLE001
             traceback.print_exc()
 

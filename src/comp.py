@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import traceback
 from collections.abc import Callable
 from datetime import date, datetime, time, timedelta
@@ -30,6 +31,19 @@ DEFAULTS = {
         "Saturday": [],
         "Sunday": [],
     },
+    "release_text": (
+        "## Week {week} {type}\n"
+        "**NO SPOILERS PLEASE**\n"
+        'Submit your answer by dming bot "/submit with [youranswer]"\n'
+        "You can ask for hints once top 5 has been taken - you will be notified!\n"
+        "TODO: POINTS SYSTEM\n"
+        "{link}"
+        "-----\n"
+    ),
+    "reminder_text": (
+        "Week {week}'s {day} puzzle releases in {hours} hours!\n"
+        "Use /add_puzzle to add the puzzle!"
+    ),
 }
 
 
@@ -51,9 +65,10 @@ class Comp:
     reminder: timedelta | None
     reminder_channel: int
     schedule: dict[str, list[str]]
+    release_text: str
+    reminder_text: str
     _listeners: list[Callable[[], None]]
 
-    # DEFAULT MESSAGE
     # PING ROLE
     # POINTS SCORING SYSTEM
 
@@ -66,6 +81,8 @@ class Comp:
         "reminder",
         "reminder_channel",
         "schedule",
+        "release_message",
+        "reminder_message",
     )
 
     def __new__(cls) -> Self:
@@ -148,6 +165,30 @@ class Comp:
                 return self.resolve_datetime(week, DAYS.index(day), self.release_time)
         return None
 
+    def release_message(self, puzzle) -> str:
+        link = f"💻 Interactive version:\n{puzzle.link}\n" if puzzle.link else ""
+        values = {
+            "week": puzzle.week,
+            "type": puzzle.type,
+            "id": puzzle.id,
+            "writer": puzzle.writer,
+            "link": link,
+            "comp": self.name,
+        }
+        return re.sub(
+            r"\{(\w+)\}", lambda m: str(values.get(m[1], m[0])), self.release_text
+        )
+
+    def reminder_message(self, due) -> str:
+        values = {
+            "week": self.week(due.date()),
+            "day": DAYS[due.weekday()],
+            "hours": self.reminder.total_seconds() // 3600,
+        }
+        return re.sub(
+            r"\{(\w+)\}", lambda m: str(values.get(m[1], m[0])), self.release_text
+        )
+
     # ---------- update  ----------
     def update(self, **changes: Any) -> None:
         invalid = set(changes) - set(self._FIELDS)
@@ -187,21 +228,23 @@ class Comp:
     # ---------- persistence ----------
     def _load(self) -> None:
         if COMP_PATH.exists():
-            s = json.loads(COMP_PATH.read_text())
+            c = json.loads(COMP_PATH.read_text())
         else:
-            s = copy.deepcopy(DEFAULTS)
-        self.name = s["name"]
+            c = copy.deepcopy(DEFAULTS)
+        self.name = c["name"]
         self.start_date = (
-            date.fromisoformat(s["start_date"]) if s["start_date"] else None
+            date.fromisoformat(c["start_date"]) if c["start_date"] else None
         )
-        self.weeks = s["weeks"]
-        self.release_time = time.fromisoformat(s["release_time"])
-        self.channel_id = s["channel_id"]
+        self.weeks = c["weeks"]
+        self.release_time = time.fromisoformat(c["release_time"])
+        self.channel_id = c["channel_id"]
         self.reminder = (
-            timedelta(hours=s["reminder_hours"]) if s["reminder_hours"] else None
+            timedelta(hours=c["reminder_hours"]) if c["reminder_hours"] else None
         )
-        self.reminder_channel = s["reminder_channel"]
-        self.schedule = s["schedule"]
+        self.reminder_channel = c["reminder_channel"]
+        self.schedule = c["schedule"]
+        self.release_text = c["release_text"]
+        self.reminder_text = c["reminder_text"]
 
     def _save(self) -> None:
         COMP_PATH.parent.mkdir(parents=True, exist_ok=True)  # if data/ doesn't exist
@@ -216,6 +259,8 @@ class Comp:
             else None,
             "reminder_channel": self.reminder_channel,
             "schedule": self.schedule,
+            "release_text": self.release_text,
+            "reminder_text": self.reminder_text,
         }
         tmp = COMP_PATH.with_suffix(".json.tmp")
         tmp.write_text(json.dumps(payload, indent=2))
