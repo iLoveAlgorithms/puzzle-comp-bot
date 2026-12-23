@@ -1,10 +1,8 @@
-from datetime import datetime
-
 from discord import Interaction, app_commands
 from discord.ext.commands import GroupCog
 
 from src.repos.puzzle import PuzzleRepo
-from src.utils.timeutil import DATE_FORMAT, now, time_error
+from src.utils.timeutil import DATE_FORMAT, get_next_date, now, time_error
 from src.views import (
     CompConfirm,
     CompDetails,
@@ -48,21 +46,16 @@ class Admin(GroupCog):
             )
             return
 
-        today = now().date()
-        try:
-            start = datetime.strptime(f"{start_date}/{today.year}", DATE_FORMAT).date()
-            if start < today:
-                start = start.replace(year=today.year + 1)
-        except ValueError:
+        start = get_next_date(start_date)
+        if start is None:
             await interaction.response.send_message(
-                "Invalid start date!",
-                ephemeral=True,
+                "Invalid start date!", ephemeral=True
             )
             return
         if start.weekday() != 0:
             await interaction.response.send_message(
-                f"You chose {start.strftime(DATE_FORMAT)} {start.strftime('%A')}, "
-                "but start date MUST be a monday!",
+                f"{start.strftime(DATE_FORMAT)} is a {start.strftime('%A')}, "
+                "but start date must be a monday!",
                 ephemeral=True,
             )
             return
@@ -72,9 +65,7 @@ class Admin(GroupCog):
 
         # Check that a different comp hadn't just begun
         if not self.comp.start(name, start):
-            await interaction.followup.send(
-                content="Not started since different comp has begun!"
-            )
+            await interaction.followup.send(content="A different comp has just begun!")
             return
 
         await interaction.followup.send(
@@ -82,7 +73,6 @@ class Admin(GroupCog):
             f"**Status: {self.comp.status_text}\n"
             "Make sure to add puzzles!**"
         )
-        # TODO Setup tasks loop
 
     # ---------- end comp ----------
     @app_commands.command(name="end_comp", description="End a running comp")
@@ -91,12 +81,8 @@ class Admin(GroupCog):
         if not self.comp.is_setup:
             await interaction.response.send_message("No comp to end!", ephemeral=True)
             return
-        # self.schedule_reminder(None)
-        if not await TextConfirm(
-            interaction,
-            "Are you sure you want to end comp?\n"
-            f"**Status: {self.comp.status_text}**\n",
-        ).prompt():
+        confirm_text = f"Are you sure?\n**Status: {self.comp.status_text}**"
+        if not await TextConfirm(interaction, confirm_text).prompt():
             return
         self.comp.end()
         await interaction.followup.send("Comp ended.")
@@ -111,9 +97,6 @@ class Admin(GroupCog):
             )
             return
         await interaction.response.send_message(view=CompDetails(self.comp))
-
-    # TODO: MAKE COMMANDS TO EDIT SETTINGS
-    # IN THAT MODAL, ALSO SUPPORT MORE PUZZLE TYPES AND SCHEDULES
 
     # ---------- add puzzle ----------
     @app_commands.command(name="add_puzzle", description="Add puzzle to comp")
@@ -143,8 +126,7 @@ class Admin(GroupCog):
         release_time = self.comp.release_datetime(week, type)
         if release_time is None:
             await interaction.response.send_message(
-                f"Unknown puzzle type! Valid types: {', '.join(self.comp.puzzle_types)}",
-                ephemeral=True,
+                "Unknown puzzle type!", ephemeral=True
             )
             return
 
@@ -165,9 +147,11 @@ class Admin(GroupCog):
                 return
             release_time = max(confirm.value, now())
 
-        await self.puzzles.add_puzzle(
+        if not await self.puzzles.add_puzzle(
             puzzle_id, image, answer, writer, link, release_time
-        )
+        ):
+            await interaction.followup.send(f"Week {week} {type} already exists!")
+            return
 
         await interaction.followup.send(
             f"Puzzle created! The ID for this puzzle is {puzzle_id}\n"
@@ -199,9 +183,7 @@ class Admin(GroupCog):
             await interaction.followup.send(f"No puzzle exists for {puzzle_id}!")
             return
         if puzzle.released:
-            await interaction.followup.send(
-                "Cannot delete puzzle that has been released!"
-            )
+            await interaction.followup.send("Cannot delete a released puzzle!")
             return
 
         await self.puzzles.delete_puzzle(puzzle_id)
@@ -245,12 +227,12 @@ class Admin(GroupCog):
         puzzle = await self.puzzles.get_puzzle(puzzle_id)
         if puzzle is None:
             await interaction.response.send_message(
-                f"No puzzle exists for {puzzle_id}!", ephemeral=True
+                f"No puzzle exists for {puzzle_id}!"
             )
             return
         if puzzle.released:
             await interaction.response.send_message(
-                "Cannot reschedule puzzle that has been released!", ephemeral=True
+                "Cannot reschedule a released puzzle!"
             )
             return
 
@@ -260,20 +242,22 @@ class Admin(GroupCog):
         if modal.value is None:
             return
 
-        mi = modal.interaction
         new_dt = modal.value
         if error := time_error(new_dt, puzzle.release_time):
-            await mi.response.send_message(error, ephemeral=True)
+            await modal.interaction.response.send_message(error, ephemeral=True)
             return
 
-        await mi.response.defer()
+        await modal.interaction.response.defer()
         await self.puzzles.update_release(puzzle_id, new_dt)
         ts = int(new_dt.timestamp())
-        await mi.followup.send(
-            f"Successfully changed release time of {puzzle_id} to <t:{ts}:F>!"
+        await modal.interaction.followup.send(
+            f"Release time for {puzzle_id} changed to <t:{ts}:F>!"
         )
 
-        default = f"Week {week}'s {type} will now release at <t:{ts}:F> because of..."
+        default_msg = f"Week {week}'s {type} will now release at <t:{ts}:F>!"
+        await self._announce_reschedule(modal.interaction, default_msg)
+
+    async def _announce_reschedule(self, mi: Interaction, default: str):
         notice = MessageConfirm(mi, "Notify competitors?", default)
         if not await notice.prompt():
             return

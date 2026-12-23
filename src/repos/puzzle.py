@@ -1,6 +1,8 @@
 from dataclasses import dataclass
 from datetime import datetime
 
+from psycopg.errors import UniqueViolation
+
 from src.db import Database
 
 
@@ -35,20 +37,23 @@ class PuzzleRepo:
         writer: str,
         link: str | None,
         release_time: datetime,
-    ):
-        await self.db.execute(
-            """
-            INSERT INTO Puzzles (puzzle_id, image_url, answer, writer, link, release_time)
-            VALUES (%s, %s, %s, %s, %s, %s)
-            ON CONFLICT DO NOTHING
-            """,
-            puzzle_id,
-            image_url,
-            answer,
-            writer,
-            link,
-            release_time,
-        )
+    ) -> bool:
+        try:
+            await self.db.execute(
+                """
+                INSERT INTO Puzzles (puzzle_id, image_url, answer, writer, link, release_time)
+                VALUES (%s, %s, %s, %s, %s, %s)
+                """,
+                puzzle_id,
+                image_url,
+                answer,
+                writer,
+                link,
+                release_time,
+            )
+        except UniqueViolation:
+            return False
+        return True
 
     async def get_puzzle(self, puzzle_id: str) -> Puzzle | None:
         row = await self.db.record(

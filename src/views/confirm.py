@@ -75,4 +75,4 @@ class ConfirmView(ui.LayoutView):
 
 class TextConfirm(ConfirmView):
     def __init__(self, interaction: Interaction, text: str, *, timeout: float = 120):
-        super().__init__(interaction, ui.TextDisplay(f"### {text}"), timeout=timeout)
+        super().__init__(interaction, ui.TextDisplay(f"## {text}"), timeout=timeout)
