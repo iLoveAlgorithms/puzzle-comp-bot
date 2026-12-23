@@ -20,7 +20,7 @@ class AdminComp(Cog):
 
     @Cog.listener()
     async def on_ready(self):
-        print("Admin ready!")
+        print("Admin comp ready!")
 
     # ---------- start comp ----------
     @app_commands.command(name="start_comp", description="Start a competition")

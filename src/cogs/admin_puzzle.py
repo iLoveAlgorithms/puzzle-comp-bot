@@ -19,6 +19,10 @@ class AdminPuzzle(Cog):
         self.comp = bot.comp
         self.puzzles = PuzzleRepo(bot.db)
 
+    @Cog.listener()
+    async def on_ready(self):
+        print("Admin puzzle ready!")
+
     # ---------- add puzzle ----------
     @app_commands.command(name="add_puzzle", description="Add puzzle to comp")
     @app_commands.describe(

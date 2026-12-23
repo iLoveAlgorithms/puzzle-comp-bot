@@ -18,9 +18,9 @@ DEFAULTS = {
     "start_date": None,
     "weeks": 10,
     "release_time": "17:00",
-    "channel_id": config["CHANNEL_ID"],
+    "channel_id": int(config["CHANNEL_ID"]),
     "reminder_hours": 24,
-    "reminder_channel": config["REMINDER_CHANNEL"],
+    "reminder_channel": int(config["REMINDER_CHANNEL"]),
     "schedule": {
         "Monday": ["Logic", "Rebus"],
         "Tuesday": [],
