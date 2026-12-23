@@ -126,6 +126,15 @@ class Comp:
             return 0
         return min((curr - self.start_date).days // 7 + 1, self.weeks + 1)
 
+    def week_error(self, week: int) -> str | None:
+        if not self.is_setup:
+            return "No comp running!"
+        if week > self.weeks:
+            return "Invalid week!"
+        if week < self.comp.week():
+            return "Week has already passed!"
+        return None
+
     def resolve_datetime(self, week: int, weekday: int, time: time) -> datetime:
         week_start = self.start_date + timedelta(weeks=week - 1)
         day = week_start + timedelta(days=weekday)

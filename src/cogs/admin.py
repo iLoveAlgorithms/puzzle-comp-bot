@@ -134,18 +134,8 @@ class Admin(Cog):
         writer: str,
         link: str | None = None,
     ):
-        if not self.comp.is_setup:
-            await interaction.response.send_message(
-                "No comp running! Start a comp to add puzzles", ephemeral=True
-            )
-            return
-        if week > self.comp.weeks:
-            await interaction.response.send_message("Invalid week!", ephemeral=True)
-            return
-        if week < self.comp.week():
-            await interaction.response.send_message(
-                "Cannot add puzzle to a past week!", ephemeral=True
-            )
+        if error := self.comp.week_error(week, allow_past=False):
+            await interaction.response.send_message(error, ephemeral=True)
             return
 
         release_time = self.comp.release_datetime(week, type)
@@ -196,11 +186,8 @@ class Admin(Cog):
         week: app_commands.Range[int, 1, 52],
         type: str,
     ):
-        if not self.comp.is_setup:
-            await interaction.response.send_message("No comp running!", ephemeral=True)
-            return
-        if week > self.comp.weeks:
-            await interaction.response.send_message("Invalid week!", ephemeral=True)
+        if error := self.comp.week_error(week, allow_past=False):
+            await interaction.response.send_message(error, ephemeral=True)
             return
 
         await interaction.response.defer()
@@ -248,11 +235,8 @@ class Admin(Cog):
         week: app_commands.Range[int, 1, 52],
         type: str,
     ):
-        if not self.comp.is_setup:
-            await interaction.response.send_message("No comp running!", ephemeral=True)
-            return
-        if week > self.comp.weeks:
-            await interaction.response.send_message("Invalid week!", ephemeral=True)
+        if error := self.comp.week_error(week, allow_past=False):
+            await interaction.response.send_message(error, ephemeral=True)
             return
 
         puzzle_id = f"W{week}_{type}"
