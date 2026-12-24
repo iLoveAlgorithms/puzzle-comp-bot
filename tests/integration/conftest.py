@@ -9,8 +9,6 @@ from src.db import Database
 
 SCHEMA = Path("src/db/schema.sql")
 
-pytestmark = pytest.mark.integration
-
 
 @pytest.fixture(scope="session")
 def pg_url():

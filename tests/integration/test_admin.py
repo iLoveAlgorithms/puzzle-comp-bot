@@ -8,6 +8,8 @@ from src.comp import Comp
 from src.repos.puzzle import Puzzle, PuzzleRepo
 from src.utils.timeutil import TZ
 
+pytestmark = pytest.mark.integration
+
 START = date(2026, 12, 21)  # Is a Monday, comp ends March 1st
 
 

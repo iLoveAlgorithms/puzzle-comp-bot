@@ -5,6 +5,8 @@ import pytest
 from src.repos.puzzle import Puzzle, PuzzleRepo
 from src.utils.timeutil import TZ
 
+pytestmark = pytest.mark.integration
+
 NOW = datetime.now(TZ)
 
 
