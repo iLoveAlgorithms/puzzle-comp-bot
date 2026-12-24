@@ -7,12 +7,10 @@ from src.utils.timeutil import TZ
 
 NOW = datetime.now(TZ)
 
-pytestmark = pytest.mark.integration
-
 
 @pytest.fixture
-def repo(clean_db):
-    return PuzzleRepo(clean_db)
+def repo(db):
+    return PuzzleRepo(db)
 
 
 async def add(repo, id="W1_Logic", release=None, link=None):
@@ -24,12 +22,6 @@ async def add(repo, id="W1_Logic", release=None, link=None):
         link,
         release or NOW + timedelta(days=1),
     )
-
-
-def test_parse_id_sanity_check():
-    p = Puzzle("W3_Logic", "https://hi.com.au", "forty-two", "Tim", None, NOW)
-    assert p.week == 3
-    assert p.type == "Logic"
 
 
 async def test_add_and_get_puzzle(repo):

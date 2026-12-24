@@ -5,17 +5,15 @@ os.environ.setdefault("DATABASE_URL", "postgresql://test")
 os.environ.setdefault("CHANNEL_ID", "1")
 os.environ.setdefault("REMINDER_CHANNEL", "2")
 
-from pathlib import Path
 
-import psycopg
+from datetime import datetime
+from unittest.mock import AsyncMock, MagicMock
+
 import pytest
-import pytest_asyncio
-from testcontainers.community.postgres import PostgresContainer
+import time_machine
 
 from src import comp as comp_module
-from src.db import Database
-
-SCHEMA = Path("src/db/schema.sql")
+from src.utils.timeutil import TZ
 
 
 @pytest.fixture(autouse=True)
@@ -26,21 +24,21 @@ def isolate_comp(monkeypatch, tmp_path):
     comp_module.Comp._instance = None
 
 
-@pytest.fixture(scope="session")
-def pg_url():
-    with PostgresContainer("postgres:18") as pg:  # Create fake container for testing
-        url = pg.get_connection_url().replace("+psycopg2", "")
-        with psycopg.connect(url, autocommit=True) as conn:
-            conn.execute(SCHEMA.read_text())
-        yield url
+@pytest.fixture(autouse=True)
+def _clock():
+    # A week before the comp, so every release is in the future
+    with time_machine.travel(datetime(2026, 12, 14, 12, tzinfo=TZ), tick=False):
+        yield
 
 
-@pytest_asyncio.fixture
-async def clean_db(pg_url):
-    database = Database(pg_url)
-    await database.open()
-    await database.execute("TRUNCATE Puzzles CASCADE")
-    await database.execute("TRUNCATE Players CASCADE")
-    await database.execute("TRUNCATE Submissions CASCADE")
-    yield database
-    await database.close()
+@pytest.fixture()
+def interaction():
+    def _create():
+        i = MagicMock()
+        i.response.is_done.return_value = False
+        i.response.send_message = AsyncMock()
+        i.response.defer = AsyncMock()
+        i.followup.send = AsyncMock()
+        return i
+
+    return _create

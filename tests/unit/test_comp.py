@@ -13,13 +13,6 @@ def at(y, m, d, h=12):
     return datetime(y, m, d, h, tzinfo=TZ)
 
 
-@pytest.fixture(autouse=True)
-def _clock():
-    # Get weeks from before the comp begins
-    with time_machine.travel(at(2026, 12, 14), tick=False):
-        yield
-
-
 def test_status_without_start():
     assert Comp().status is Status.INACTIVE
 
