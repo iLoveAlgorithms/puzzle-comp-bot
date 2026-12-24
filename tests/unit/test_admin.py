@@ -142,13 +142,9 @@ async def test_delete_bad_week(admin, interaction):
     admin.puzzles.delete_puzzle.assert_not_awaited()
 
 
-async def test_delete_missing(admin, interaction):
-    await delete(admin, interaction())  # get_puzzle couldn't find anything
-    admin.puzzles.delete_puzzle.assert_not_awaited()
-
-
-async def test_delete_refuses_released_puzzle(admin, interaction):
-    admin.puzzles.get_puzzle.return_value = MagicMock(released=True)
+@pytest.mark.parametrize("puzzle", [None, MagicMock(released=True)])
+async def test_delete_invalid_puzzle(admin, interaction, puzzle):
+    admin.puzzles.get_puzzle.return_value = puzzle
     await delete(admin, interaction())
     admin.puzzles.delete_puzzle.assert_not_awaited()
 
@@ -184,13 +180,9 @@ async def test_reschedule_bad_week(admin, interaction):
     admin.puzzles.update_release.assert_not_awaited()
 
 
-async def test_reschedule_missing(admin, interaction):
-    await resched(admin, interaction())  # get_puzzle couldn't find anything
-    admin.puzzles.update_release.assert_not_awaited()
-
-
-async def test_reschedule_refuses_released_puzzle(admin, interaction):
-    admin.puzzles.get_puzzle.return_value = MagicMock(released=True)
+@pytest.mark.parametrize("puzzle", [None, MagicMock(released=True)])
+async def test_reschedule_invalid_puzzle(admin, interaction, puzzle):
+    admin.puzzles.get_puzzle.return_value = puzzle
     await resched(admin, interaction())
     admin.puzzles.update_release.assert_not_awaited()
 
