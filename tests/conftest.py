@@ -31,11 +31,11 @@ def _clock():
         yield
 
 
-@pytest.fixture()
-def interaction():
+@pytest.fixture
+def interaction(done=False):
     def _create():
         i = MagicMock()
-        i.response.is_done.return_value = False
+        i.response.is_done.return_value = done
         i.response.send_message = AsyncMock()
         i.response.defer = AsyncMock()
         i.followup.send = AsyncMock()
