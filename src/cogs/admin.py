@@ -78,7 +78,7 @@ class Admin(commands.GroupCog):
         )
 
     # ---------- end comp ----------
-    @app_commands.command(name="end_comp", description="End a running comp")
+    @app_commands.command(name="end_comp", description="End a competition")
     @commands.has_role(EXEC_ID)
     async def end_comp(self, interaction: Interaction):
         if not self.comp.is_setup:
@@ -91,7 +91,9 @@ class Admin(commands.GroupCog):
         await interaction.followup.send("Comp ended.")
 
     # ---------- comp details ----------
-    @app_commands.command(name="comp_details", description="Get comp details")
+    @app_commands.command(
+        name="comp_details", description="Get admin competition details"
+    )
     @commands.has_role(EXEC_ID)
     async def comp_details(self, interaction: Interaction):
         if not self.comp.is_setup:
@@ -102,7 +104,10 @@ class Admin(commands.GroupCog):
         await interaction.response.send_message(view=CompDetails(self.comp))
 
     # ---------- add puzzle ----------
-    @app_commands.command(name="add_puzzle", description="Add puzzle to comp")
+    @app_commands.command(
+        name="add_puzzle",
+        description="Schedule a puzzle to be released during the comp",
+    )
     @app_commands.describe(
         week="The week this puzzle is scheduled for",
         type="The type of the puzzle",
@@ -163,7 +168,7 @@ class Admin(commands.GroupCog):
 
     # ---------- delete puzzle ----------
     @app_commands.command(
-        name="delete_puzzle", description="Delete future puzzle from comp"
+        name="delete_puzzle", description="Delete a scheduled puzzle from comp"
     )
     @app_commands.describe(
         week="The week the puzzle is scheduled for", type="The type of the puzzle"
@@ -210,7 +215,7 @@ class Admin(commands.GroupCog):
 
     # ---------- reschedule puzzle ----------
     @app_commands.command(
-        name="reschedule_puzzle", description="Reschedules a puzzle release"
+        name="reschedule_puzzle", description="Reschedule the release of a puzzle"
     )
     @app_commands.describe(
         week="The week of the puzzle needing rescheduling",

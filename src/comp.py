@@ -186,7 +186,7 @@ class Comp:
             "hours": self.reminder.total_seconds() // 3600,
         }
         return re.sub(
-            r"\{(\w+)\}", lambda m: str(values.get(m[1], m[0])), self.release_text
+            r"\{(\w+)\}", lambda m: str(values.get(m[1], m[0])), self.reminder_text
         )
 
     # ---------- update  ----------

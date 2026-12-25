@@ -6,7 +6,14 @@ from src.views import HelpMenu
 
 EXEC_ID = config["EXEC_ID"]
 
+ADMIN = ["admin start_comp", "admin end_comp", "admin comp_details", "admin add_puzzle"]
+PUZZLE = ["get"]
+PLAYER = ["nickname"]
+LEADERBOARD = ["leaderboard"]
+SUBMISSION = ["submit"]
 
+
+@app_commands.guild_only()
 class Help(Cog):
     def __init__(self, bot):
         self.bot = bot
@@ -15,38 +22,50 @@ class Help(Cog):
     async def on_ready(self):
         print("Help!")
 
+    async def _line(self, name, ids, descriptions):
+        cmd_id = ids.get(name.split()[0])
+        clickable = f"</{name}:{cmd_id}>" if cmd_id else f"/{name}"
+        return f"{clickable} - {descriptions.get(name, '')}"
+
     @app_commands.command(name="help", description="Get a list of bot commands")
     async def help(self, interaction: Interaction):
-        admin_commands = [
-            "</admin start_comp> - Start a comp by setting a name and start date",
-            "</admin end_comp> - End a comp",
-            "</admin comp_details> - Get the admin-related details of the comp",
-            "</admin add_puzzle> - Schedule a puzzle that will be scheduled and released",
-        ]
+        await interaction.response.defer()
 
-        puzzle_commands = [
-            "/submit",
-            "/User",
-        ]
+        ids = {c.name: c.id for c in await self.bot.tree.fetch_commands()}
+        descriptions = {
+            c.qualified_name: c.description for c in self.bot.tree.walk_commands()
+        }
 
-        player_commands = [
-            "/nickname",
-        ]
-
-        submission_commands = [
-            "/submit",
-        ]
-
-        cmd_sections = [
-            ("🧩 Puzzle Commands", "\n".join(puzzle_commands)),
-            ("🕵️ Player Commands", "\n".join(player_commands)),
-            ("🤫 Submission Commands (DM THIS BOT)", "\n".join(submission_commands)),
+        groups = [
+            (
+                "🧩 Puzzle Commands",
+                [await self._line(n, ids, descriptions) for n in PUZZLE],
+            ),
+            (
+                "🕵️ Player Commands",
+                [await self._line(n, ids, descriptions) for n in PLAYER],
+            ),
+            (
+                "📖 Leaderboard Commands",
+                [await self._line(n, ids, descriptions) for n in LEADERBOARD],
+            ),
+            (
+                "🤫 Submission Commands (DM THIS BOT)",
+                [await self._line(n, ids, descriptions) for n in SUBMISSION],
+            ),
         ]
 
         if any(role.name == EXEC_ID for role in interaction.user.roles):
-            cmd_sections.insert(0, ("🧑‍💼 Admin Commands", "\n".join(admin_commands)))
+            groups.insert(
+                0,
+                (
+                    "🧑‍💼 Admin Commands",
+                    [await self._line(n, ids, descriptions) for n in ADMIN],
+                ),
+            )
 
-        await interaction.response.send_message(view=HelpMenu(cmd_sections))
+        view = HelpMenu([(title, "\n".join(lines)) for title, lines in groups])
+        await interaction.followup.send(view=view)
 
 
 async def setup(bot):
