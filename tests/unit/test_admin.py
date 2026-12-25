@@ -7,8 +7,9 @@ from src.cogs.admin import Admin
 from src.repos.puzzle import PuzzleRepo
 from src.utils.timeutil import TZ
 
-FUTURE = datetime(2999, 12, 25, tzinfo=TZ)
 PAST = datetime(2020, 1, 1, tzinfo=TZ)
+FUTURE = datetime(2999, 12, 25, tzinfo=TZ)
+LATER = datetime(2999, 12, 26, tzinfo=TZ)
 VIEWS = (
     "CompConfirm",
     "CompDetails",
@@ -48,6 +49,14 @@ def confirm_with(views, name, answer: bool):
     views[name].return_value.prompt = AsyncMock(return_value=answer)
 
 
+def modal_return(views, name, value, mi):
+    modal = views[name].return_value
+    modal.wait = AsyncMock()
+    modal.value = value
+    modal.interaction = mi
+    return modal
+
+
 # ---------- start comp ----------
 async def test_start_comp_already_running(admin, interaction, views):
     admin.comp.is_setup = True
@@ -56,8 +65,8 @@ async def test_start_comp_already_running(admin, interaction, views):
     admin.comp.start.assert_not_called()
 
 
-@pytest.mark.parametrize("date_text", ["notadate", "25/12"])  # invalid, not Monday
-async def test_start_comp_bad_date(admin, interaction, date_text, views):
+@pytest.mark.parametrize("date_text", ["notadate", "25/12"])
+async def test_start_comp_invalid_date(admin, interaction, date_text, views):
     admin.comp.is_setup = False
     i = interaction()
     await Admin.start_comp.callback(admin, i, "T3", date_text)
@@ -106,8 +115,8 @@ async def add(admin, i, week=1, type="Logic"):
     await Admin.add_puzzle.callback(admin, i, week, type, "url", "ans", "writer")
 
 
-async def test_add_bad_week(admin, interaction):
-    admin.comp.week_error.return_value = "Bad week!"
+async def test_add_invalid_week(admin, interaction):
+    admin.comp.week_error.return_value = "Invalid week!"
     await add(admin, interaction())
     admin.puzzles.add_puzzle.assert_not_awaited()
 
@@ -136,8 +145,8 @@ async def delete(admin, i, week=1, type="Logic"):
     await Admin.delete_puzzle.callback(admin, i, week, type)
 
 
-async def test_delete_bad_week(admin, interaction):
-    admin.comp.week_error.return_value = "Bad week!"
+async def test_delete_invalid_week(admin, interaction):
+    admin.comp.week_error.return_value = "Invalid week!"
     await delete(admin, interaction())
     admin.puzzles.delete_puzzle.assert_not_awaited()
 
@@ -174,8 +183,8 @@ async def resched(admin, i, week=1, type="Logic"):
     await Admin.reschedule_puzzle.callback(admin, i, week, type)
 
 
-async def test_reschedule_bad_week(admin, interaction):
-    admin.comp.week_error.return_value = "Bad week!"
+async def test_reschedule_invalid_week(admin, interaction):
+    admin.comp.week_error.return_value = "Invalid week!"
     await resched(admin, interaction())
     admin.puzzles.update_release.assert_not_awaited()
 
@@ -187,7 +196,33 @@ async def test_reschedule_invalid_puzzle(admin, interaction, puzzle):
     admin.puzzles.update_release.assert_not_awaited()
 
 
-# TODO
-# async def test_reschedule_rejects_bad_time(admin_mock):
-#     admin.puzzles.get_puzzle.return_value = MagicMock(release_time=FUTURE)
-#     puzzle = MagicMock(id="W1_Logic", release_time=FUTURE)
+async def test_reschedule_dismissed(admin, interaction, views):
+    admin.puzzles.get_puzzle.return_value = MagicMock(released=False)
+    modal_return(views, "RescheduleModal", None, interaction())
+    await resched(admin, interaction())
+    admin.puzzles.update_release.assert_not_awaited()
+
+
+@pytest.mark.parametrize("new_dt", [PAST, FUTURE])  # In past/no change
+async def test_reschedule_rejects_invalid_time(admin, interaction, views, new_dt):
+    admin.puzzles.get_puzzle.return_value = MagicMock(
+        release_time=FUTURE, released=False
+    )
+    mi = interaction()
+    modal_return(views, "RescheduleModal", new_dt, mi)
+    await resched(admin, interaction())
+    mi.response.send_message.assert_awaited_once()
+    admin.puzzles.update_release.assert_not_awaited()
+
+
+async def test_reschedule_success(admin, interaction, views):
+    admin.puzzles.get_puzzle.return_value = MagicMock(
+        release_time=FUTURE, released=False
+    )
+    mi = interaction()
+    modal_return(views, "RescheduleModal", LATER, mi)
+    confirm_with(views, "MessageConfirm", False)
+    await resched(admin, interaction())
+
+    admin.puzzles.update_release.assert_awaited_once_with("W1_Logic", LATER)
+    mi.followup.send.assert_awaited_once()

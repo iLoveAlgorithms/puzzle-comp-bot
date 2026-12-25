@@ -60,7 +60,6 @@ async def test_add_duplicate_puzzle(admin, db, interaction):
     assert len(await PuzzleRepo(db).get_puzzles()) == 1
 
 
-@pytest.mark.integration
 async def test_delete_puzzle(admin, db, interaction):
     i = interaction()
     await Admin.add_puzzle.callback(
