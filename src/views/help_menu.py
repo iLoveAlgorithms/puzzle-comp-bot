@@ -1,3 +1,4 @@
+from discord import Colour
 from discord.ui import Container, LayoutView, Separator, TextDisplay
 
 
@@ -11,4 +12,4 @@ class HelpMenu(LayoutView):
             items.append(TextDisplay(f"## {heading}"))
             items.append(TextDisplay("\n".join(lines)))
 
-        self.add_item(Container(*items))
+        self.add_item(Container(*items, accent_colour=Colour.random()))

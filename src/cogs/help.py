@@ -46,6 +46,14 @@ class Help(Cog):
         view = HelpMenu([(title, [line(n) for n in names]) for title, names in groups])
         await interaction.followup.send(view=view)
 
+    @app_commands.command(name="credits", description="Credits for the bot")
+    async def credits(self, interaction: Interaction):
+        await interaction.response.send_message(
+            "This bot was built with inspiration from the hunt-bot and weekly-puzzle-bot made by"
+            "@SkellyBG and @eluric and @tlgeotau who added contributions."
+            "Thank you to them for their contributions!"
+        )
+
 
 async def setup(bot):
     await bot.add_cog(Help(bot))
