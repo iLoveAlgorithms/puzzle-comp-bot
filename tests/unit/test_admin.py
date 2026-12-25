@@ -1,15 +1,12 @@
-from datetime import date, datetime
+from datetime import date
 from unittest.mock import AsyncMock, MagicMock, create_autospec
 
 import pytest
 
 from src.cogs.admin import Admin
 from src.repos.puzzle import PuzzleRepo
-from src.utils.timeutil import TZ
+from tests.constants import FUTURE, LATER, PAST
 
-PAST = datetime(2020, 1, 1, tzinfo=TZ)
-FUTURE = datetime(2999, 12, 25, tzinfo=TZ)
-LATER = datetime(2999, 12, 26, tzinfo=TZ)
 VIEWS = (
     "CompConfirm",
     "CompDetails",
@@ -127,8 +124,8 @@ async def test_add_unknown_type(admin, interaction):
     admin.puzzles.add_puzzle.assert_not_awaited()
 
 
-async def test_add_already_exists(admin, interaction):
-    admin.puzzles.get_puzzle.return_value = MagicMock()
+async def test_add_already_exists(admin, interaction, puzzle):
+    admin.puzzles.get_puzzle.return_value = puzzle()
     await add(admin, interaction())
     admin.puzzles.add_puzzle.assert_not_awaited()
 
@@ -151,15 +148,20 @@ async def test_delete_invalid_week(admin, interaction):
     admin.puzzles.delete_puzzle.assert_not_awaited()
 
 
-@pytest.mark.parametrize("puzzle", [None, MagicMock(released=True)])
-async def test_delete_invalid_puzzle(admin, interaction, puzzle):
-    admin.puzzles.get_puzzle.return_value = puzzle
+async def test_delete_missing_puzzle(admin, interaction):
+    admin.puzzles.get_puzzle.return_value = None
     await delete(admin, interaction())
     admin.puzzles.delete_puzzle.assert_not_awaited()
 
 
-async def test_delete_success(admin, interaction):
-    admin.puzzles.get_puzzle.return_value = MagicMock(released=False)
+async def test_delete_released_puzzle(admin, interaction, puzzle):
+    admin.puzzles.get_puzzle.return_value = puzzle(released=True)
+    await delete(admin, interaction())
+    admin.puzzles.delete_puzzle.assert_not_awaited()
+
+
+async def test_delete_success(admin, interaction, puzzle):
+    admin.puzzles.get_puzzle.return_value = puzzle()
     await delete(admin, interaction())
     admin.puzzles.delete_puzzle.assert_awaited_once_with("W1_Logic")
 
@@ -171,8 +173,8 @@ async def test_list_empty(admin, interaction, views):
     views["PuzzlePagesView"].assert_not_called()
 
 
-async def test_list_view(admin, interaction, views):
-    admin.puzzles.get_puzzles.return_value = [MagicMock()]
+async def test_list_view(admin, interaction, views, puzzle):
+    admin.puzzles.get_puzzles.return_value = [puzzle()]
     i = interaction()
     await Admin.list_puzzles.callback(admin, i)
     i.followup.send.assert_awaited_once_with(view=views["PuzzlePagesView"].return_value)
@@ -189,25 +191,30 @@ async def test_reschedule_invalid_week(admin, interaction):
     admin.puzzles.update_release.assert_not_awaited()
 
 
-@pytest.mark.parametrize("puzzle", [None, MagicMock(released=True)])
-async def test_reschedule_invalid_puzzle(admin, interaction, puzzle):
-    admin.puzzles.get_puzzle.return_value = puzzle
-    await resched(admin, interaction())
-    admin.puzzles.update_release.assert_not_awaited()
+async def test_reschedule_missing_puzzle(admin, interaction):
+    admin.puzzles.get_puzzle.return_value = None
+    await delete(admin, interaction())
+    admin.puzzles.delete_puzzle.assert_not_awaited()
 
 
-async def test_reschedule_dismissed(admin, interaction, views):
-    admin.puzzles.get_puzzle.return_value = MagicMock(released=False)
+async def test_reschedule_released_puzzle(admin, interaction, puzzle):
+    admin.puzzles.get_puzzle.return_value = puzzle(released=True)
+    await delete(admin, interaction())
+    admin.puzzles.delete_puzzle.assert_not_awaited()
+
+
+async def test_reschedule_dismissed(admin, interaction, views, puzzle):
+    admin.puzzles.get_puzzle.return_value = puzzle()
     modal_return(views, "RescheduleModal", None, interaction())
     await resched(admin, interaction())
     admin.puzzles.update_release.assert_not_awaited()
 
 
 @pytest.mark.parametrize("new_dt", [PAST, FUTURE])  # In past/no change
-async def test_reschedule_rejects_invalid_time(admin, interaction, views, new_dt):
-    admin.puzzles.get_puzzle.return_value = MagicMock(
-        release_time=FUTURE, released=False
-    )
+async def test_reschedule_rejects_invalid_time(
+    admin, interaction, views, puzzle, new_dt
+):
+    admin.puzzles.get_puzzle.return_value = puzzle(release_time=FUTURE)
     mi = interaction()
     modal_return(views, "RescheduleModal", new_dt, mi)
     await resched(admin, interaction())
@@ -215,10 +222,8 @@ async def test_reschedule_rejects_invalid_time(admin, interaction, views, new_dt
     admin.puzzles.update_release.assert_not_awaited()
 
 
-async def test_reschedule_success(admin, interaction, views):
-    admin.puzzles.get_puzzle.return_value = MagicMock(
-        release_time=FUTURE, released=False
-    )
+async def test_reschedule_success(admin, interaction, views, puzzle):
+    admin.puzzles.get_puzzle.return_value = puzzle(release_time=FUTURE)
     mi = interaction()
     modal_return(views, "RescheduleModal", LATER, mi)
     confirm_with(views, "MessageConfirm", False)

@@ -1,12 +1,11 @@
-from datetime import date, datetime
+from datetime import datetime
 
 import pytest
 import time_machine
 
 from src.comp import Comp, Status
 from src.utils.timeutil import TZ
-
-START = date(2026, 12, 21)  # Is a Monday, comp ends March 1st
+from tests.constants import START
 
 
 def at(y, m, d, h=12):

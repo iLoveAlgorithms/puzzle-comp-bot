@@ -6,6 +6,7 @@ os.environ.setdefault("CHANNEL_ID", "1")
 os.environ.setdefault("REMINDER_CHANNEL", "2")
 
 
+from dataclasses import replace
 from datetime import datetime
 from unittest.mock import AsyncMock, MagicMock
 
@@ -13,7 +14,9 @@ import pytest
 import time_machine
 
 from src import comp as comp_module
+from src.repos.puzzle import Puzzle
 from src.utils.timeutil import TZ
+from tests.constants import FUTURE
 
 
 @pytest.fixture(autouse=True)
@@ -41,5 +44,22 @@ def interaction():
         i.response.defer = AsyncMock()
         i.followup.send = AsyncMock()
         return i
+
+    return _create
+
+
+@pytest.fixture
+def puzzle():
+    def _create(**overrides):
+        default = Puzzle(
+            id="W1_Logic",
+            url="https://x/i.png",
+            answer="forty-two",
+            writer="John Doe",
+            link=None,
+            release_time=FUTURE,
+            released=False,
+        )
+        return replace(default, **overrides)
 
     return _create

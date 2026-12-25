@@ -1,8 +1,7 @@
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
-from src.utils.timeutil import TZ, get_next_date, time_error
-
-NOW = datetime(2026, 12, 14, 12, tzinfo=TZ)
+from src.utils.timeutil import get_next_date, time_error
+from tests.constants import NOW
 
 
 def test_time_error():

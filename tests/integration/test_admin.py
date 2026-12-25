@@ -1,27 +1,13 @@
-from datetime import date, datetime, time
 from unittest.mock import MagicMock
 
 import pytest
 
 from src.cogs.admin import Admin
 from src.comp import Comp
-from src.repos.puzzle import Puzzle, PuzzleRepo
-from src.utils.timeutil import TZ
+from src.repos.puzzle import PuzzleRepo
+from tests.constants import START
 
 pytestmark = pytest.mark.integration
-
-START = date(2026, 12, 21)  # Is a Monday, comp ends March 1st
-
-
-def create(id):
-    return Puzzle(
-        id,
-        "https://x/i.png",
-        "forty-two",
-        "John Doe",
-        None,
-        datetime.combine(START, time(17, 0, tzinfo=TZ)),
-    )
 
 
 @pytest.fixture
@@ -33,16 +19,12 @@ def admin(db):
     return Admin(bot)
 
 
-async def test_add_puzzle_saved_in_db(admin, db, interaction):
-    expected = create("W1_Logic")
-    i = interaction()
+async def test_add_puzzle_saved_in_db(admin, db, interaction, puzzle):
+    expected = puzzle(release_time=admin.comp.release_datetime(1, "Logic"))
     await Admin.add_puzzle.callback(
-        admin, i, 1, "Logic", expected.url, expected.answer, expected.writer
+        admin, interaction(), 1, "Logic", expected.url, expected.answer, expected.writer
     )
-
-    res = await PuzzleRepo(db).get_puzzle("W1_Logic")
-    assert res is not None
-    assert res == expected
+    assert await PuzzleRepo(db).get_puzzle("W1_Logic") == expected
 
 
 async def test_add_duplicate_puzzle(admin, db, interaction):
