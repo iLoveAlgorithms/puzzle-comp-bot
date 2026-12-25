@@ -6,14 +6,18 @@ from src.views import HelpMenu
 
 EXEC_ID = config["EXEC_ID"]
 
-ADMIN = ["admin start_comp", "admin end_comp", "admin comp_details", "admin add_puzzle"]
-PUZZLE = ["get"]
-PLAYER = ["nickname"]
-LEADERBOARD = ["leaderboard"]
-SUBMISSION = ["submit"]
+ADMIN = (
+    "🧑‍💼 Admin Commands",
+    ["admin start_comp", "admin end_comp", "admin comp_details", "admin add_puzzle"],
+)
+GROUPS = [
+    ("🧩 Puzzle Commands", ["get"]),
+    ("🕵️ Player Commands", ["nickname"]),
+    ("📖 Leaderboard Commands", ["leaderboard"]),
+    ("🤫 Submission Commands (ACCESSIBLE BY DMING BOT)", ["submit"]),
+]
 
 
-@app_commands.guild_only()
 class Help(Cog):
     def __init__(self, bot):
         self.bot = bot
@@ -21,11 +25,6 @@ class Help(Cog):
     @Cog.listener()
     async def on_ready(self):
         print("Help!")
-
-    async def _line(self, name, ids, descriptions):
-        cmd_id = ids.get(name.split()[0])
-        clickable = f"</{name}:{cmd_id}>" if cmd_id else f"/{name}"
-        return f"{clickable} - {descriptions.get(name, '')}"
 
     @app_commands.command(name="help", description="Get a list of bot commands")
     async def help(self, interaction: Interaction):
@@ -36,35 +35,15 @@ class Help(Cog):
             c.qualified_name: c.description for c in self.bot.tree.walk_commands()
         }
 
-        groups = [
-            (
-                "🧩 Puzzle Commands",
-                [await self._line(n, ids, descriptions) for n in PUZZLE],
-            ),
-            (
-                "🕵️ Player Commands",
-                [await self._line(n, ids, descriptions) for n in PLAYER],
-            ),
-            (
-                "📖 Leaderboard Commands",
-                [await self._line(n, ids, descriptions) for n in LEADERBOARD],
-            ),
-            (
-                "🤫 Submission Commands (DM THIS BOT)",
-                [await self._line(n, ids, descriptions) for n in SUBMISSION],
-            ),
-        ]
+        def line(name: str) -> str:
+            cmd_id = ids.get(name.split()[0])
+            clickable = f"</{name}:{cmd_id}>" if cmd_id else f"/{name}"
+            return f"{clickable} - {descriptions.get(name, '')}"
 
-        if any(role.name == EXEC_ID for role in interaction.user.roles):
-            groups.insert(
-                0,
-                (
-                    "🧑‍💼 Admin Commands",
-                    [await self._line(n, ids, descriptions) for n in ADMIN],
-                ),
-            )
+        exec = any(role.name == EXEC_ID for role in interaction.user.roles)
+        groups = ([ADMIN] if exec else []) + GROUPS
 
-        view = HelpMenu([(title, "\n".join(lines)) for title, lines in groups])
+        view = HelpMenu([(title, [line(n) for n in names]) for title, names in groups])
         await interaction.followup.send(view=view)
 
 
