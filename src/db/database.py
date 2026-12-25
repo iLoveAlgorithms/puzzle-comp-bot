@@ -6,8 +6,8 @@ DATABASE_URL = config["DATABASE_URL"]
 
 
 class Database:
-    def __init__(self):
-        self.pool = AsyncConnectionPool(conninfo=DATABASE_URL, open=False)
+    def __init__(self, url: str = DATABASE_URL):
+        self.pool = AsyncConnectionPool(conninfo=url, open=False)
 
     async def open(self):
         await self.pool.open()
