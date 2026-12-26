@@ -14,7 +14,7 @@ from src.views import (
     TextConfirm,
 )
 
-EXEC_ID = config["EXEC_ID"]
+EXEC_ROLE = config["EXEC_ROLE"]
 
 
 @app_commands.default_permissions(manage_guild=True)
@@ -35,7 +35,7 @@ class Admin(commands.GroupCog):
         name="Just put the term the competition is running in (e.g. T3)",
         start_date="Date of the first puzzle release. Must be a Monday. Format: DD/MM (e.g. 25/12)",
     )
-    @commands.has_role(EXEC_ID)
+    @commands.has_role(EXEC_ROLE)
     async def start_comp(
         self,
         interaction: Interaction,
@@ -79,7 +79,7 @@ class Admin(commands.GroupCog):
 
     # ---------- end comp ----------
     @app_commands.command(name="end_comp", description="End a competition")
-    @commands.has_role(EXEC_ID)
+    @commands.has_role(EXEC_ROLE)
     async def end_comp(self, interaction: Interaction):
         if not self.comp.is_setup:
             await interaction.response.send_message("No comp to end!", ephemeral=True)
@@ -94,7 +94,7 @@ class Admin(commands.GroupCog):
     @app_commands.command(
         name="comp_details", description="Get admin competition details"
     )
-    @commands.has_role(EXEC_ID)
+    @commands.has_role(EXEC_ROLE)
     async def comp_details(self, interaction: Interaction):
         if not self.comp.is_setup:
             await interaction.response.send_message(
@@ -116,7 +116,7 @@ class Admin(commands.GroupCog):
         writer="Writer of the puzzle",
         link="Optional link to an interactive version",
     )
-    @commands.has_role(EXEC_ID)
+    @commands.has_role(EXEC_ROLE)
     async def add_puzzle(
         self,
         interaction: Interaction,
@@ -173,7 +173,7 @@ class Admin(commands.GroupCog):
     @app_commands.describe(
         week="The week the puzzle is scheduled for", type="The type of the puzzle"
     )
-    @commands.has_role(EXEC_ID)
+    @commands.has_role(EXEC_ROLE)
     async def delete_puzzle(
         self,
         interaction: Interaction,

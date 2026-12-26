@@ -9,5 +9,5 @@ config: dict = {
     "DATABASE_URL": os.environ["DATABASE_URL"],
     "CHANNEL_ID": os.environ["CHANNEL_ID"],
     "REMINDER_CHANNEL": os.environ["REMINDER_CHANNEL"],
-    "EXEC_ID": os.environ["EXEC_ID"],
+    "EXEC_ROLE": os.environ["EXEC_ROLE"],
 }

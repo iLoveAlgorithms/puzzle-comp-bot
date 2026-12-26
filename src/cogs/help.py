@@ -4,7 +4,7 @@ from discord.ext.commands import Cog
 from src.config import config
 from src.views import HelpMenu
 
-EXEC_ID = config["EXEC_ID"]
+EXEC_ROLE = config["EXEC_ROLE"]
 
 ADMIN = [
     (
@@ -56,7 +56,7 @@ class Help(Cog):
             clickable = f"</{name}:{cmd_id}>" if cmd_id else f"/{name}"
             return f"{clickable} - {descriptions.get(name, '')}"
 
-        exec = any(role.name == EXEC_ID for role in interaction.user.roles)
+        exec = any(role.name == EXEC_ROLE for role in interaction.user.roles)
         groups = (ADMIN if exec else []) + GROUPS
 
         view = HelpMenu(
