@@ -198,7 +198,9 @@ class Admin(commands.GroupCog):
         await interaction.followup.send(f"Puzzle {puzzle_id} deleted!\n")
 
     # ---------- list puzzle ----------
-    @app_commands.command(name="list_puzzles", description="Lists all puzzles in comp")
+    @app_commands.command(
+        name="list_puzzles", description="Lists all puzzles in running competition"
+    )
     async def list_puzzles(self, interaction: Interaction):
         await interaction.response.defer()
 
@@ -215,7 +217,8 @@ class Admin(commands.GroupCog):
 
     # ---------- reschedule puzzle ----------
     @app_commands.command(
-        name="reschedule_puzzle", description="Reschedule the release of a puzzle"
+        name="reschedule_puzzle",
+        description="Reschedule the release day/time of a puzzle",
     )
     @app_commands.describe(
         week="The week of the puzzle needing rescheduling",

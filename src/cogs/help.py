@@ -6,15 +6,31 @@ from src.views import HelpMenu
 
 EXEC_ID = config["EXEC_ID"]
 
-ADMIN = (
-    "🧑‍💼 Admin Commands",
-    ["admin start_comp", "admin end_comp", "admin comp_details", "admin add_puzzle"],
-)
+ADMIN = [
+    (
+        "🧑‍💼 Admin Comp Commands",
+        [
+            "admin start_comp",
+            "admin end_comp",
+            "admin comp_details",
+        ],
+    ),
+    (
+        "🎮 Admin Puzzle Commands",
+        [
+            "admin add_puzzle",
+            "admin delete_puzzle",
+            "admin list_puzzles",
+            "admin reschedule_puzzle",
+        ],
+    ),
+]
 GROUPS = [
-    ("🧩 Puzzle Commands", ["get"]),
-    ("🕵️ Player Commands", ["nickname"]),
-    ("📖 Leaderboard Commands", ["leaderboard"]),
-    ("🤫 Submission Commands (DM bot to use)", ["submit"]),
+    ("No other commands yet!", ["nothing"]),
+    # ("🧩 Puzzle Commands", ["get"]),
+    # ("🕵️ Player Commands", ["nickname"]),
+    # ("📖 Leaderboard Commands", ["leaderboard"]),
+    # ("🤫 Submission Commands (dm bot to use)", ["submit"]),
 ]
 
 
@@ -41,7 +57,7 @@ class Help(Cog):
             return f"{clickable} - {descriptions.get(name, '')}"
 
         exec = any(role.name == EXEC_ID for role in interaction.user.roles)
-        groups = ([ADMIN] if exec else []) + GROUPS
+        groups = (ADMIN if exec else []) + GROUPS
 
         view = HelpMenu(
             [(title, "\n".join(line(n) for n in names)) for title, names in groups]
@@ -50,12 +66,12 @@ class Help(Cog):
 
     @app_commands.command(name="credits", description="Credits for the bot")
     async def credits(self, interaction: Interaction):
-        title = "🙏 Thank you to those who helped!"
+        title = "🙏 Thank you to"
         credits = (
-            "This bot was inspired by features from hunt bot and weekly puzzle bot by "
-            "@SkellyBG, @eluric and @tlgeotau.\n"
-            "Also, thank you to all testers!\n"
-            "And special thanks to you for using the bot :)"
+            "- @SkellyBG, @eluric and @tlgeotau, who built hunt bot and weekly puzzle bot"
+            " which heavily inspired this project\n"
+            "- All the testers!\n"
+            "- special thanks to you for using the bot :)"
         )
         footer = (
             "-# This bot was built by @tinytimtam "
@@ -63,7 +79,7 @@ class Help(Cog):
             "Please dm me about issues/queries/anything!"
         )
         await interaction.response.send_message(
-            view=HelpMenu([(title, credits), ("", footer)])
+            view=HelpMenu([(title, credits), (None, footer)])
         )
 
 
