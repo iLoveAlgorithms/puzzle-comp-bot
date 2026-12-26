@@ -14,7 +14,7 @@ GROUPS = [
     ("🧩 Puzzle Commands", ["get"]),
     ("🕵️ Player Commands", ["nickname"]),
     ("📖 Leaderboard Commands", ["leaderboard"]),
-    ("🤫 Submission Commands (ACCESSIBLE BY DMING BOT)", ["submit"]),
+    ("🤫 Submission Commands (DM bot to use)", ["submit"]),
 ]
 
 
@@ -43,15 +43,27 @@ class Help(Cog):
         exec = any(role.name == EXEC_ID for role in interaction.user.roles)
         groups = ([ADMIN] if exec else []) + GROUPS
 
-        view = HelpMenu([(title, [line(n) for n in names]) for title, names in groups])
+        view = HelpMenu(
+            [(title, "\n".join(line(n) for n in names)) for title, names in groups]
+        )
         await interaction.followup.send(view=view)
 
     @app_commands.command(name="credits", description="Credits for the bot")
     async def credits(self, interaction: Interaction):
+        title = "🙏 Thank you to those who helped!"
+        credits = (
+            "This bot was inspired by features from hunt bot and weekly puzzle bot by "
+            "@SkellyBG, @eluric and @tlgeotau.\n"
+            "Also, thank you to all testers!\n"
+            "And special thanks to you for using the bot :)"
+        )
+        footer = (
+            "-# This bot was built by @tinytimtam "
+            "(github: [iLoveAlgorithms](https://github.com/iLoveAlgorithms/)) · "
+            "Please dm me about issues/queries/anything!"
+        )
         await interaction.response.send_message(
-            "This bot was built with inspiration from the hunt-bot and weekly-puzzle-bot made by"
-            "@SkellyBG and @eluric and @tlgeotau who added contributions."
-            "Thank you to them for their contributions!"
+            view=HelpMenu([(title, credits), ("", footer)])
         )
 
 
