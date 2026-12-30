@@ -9,6 +9,8 @@ from src.utils.timeutil import DAYS, TZ, now
 
 
 class Scheduler(Cog):
+    """All tasks that run on a timed loop."""
+
     def __init__(self, bot):
         self.bot = bot
         self.comp = bot.comp
@@ -26,6 +28,12 @@ class Scheduler(Cog):
     # ---------- Release puzzles ----------
     @tasks.loop(minutes=1)
     async def release_puzzles(self):
+        """Posts puzzles for the current week that are due for release.
+
+        Polls the DB to get the puzzles whose release_time has passed. No per-puzzle
+        timers so that reschedules and restart don't need bookkeeping.
+        The DB is the source of truth, so overdue puzzles get released upon restart.
+        """
         try:
             if not self.comp.is_setup:
                 return
@@ -33,7 +41,7 @@ class Scheduler(Cog):
             if channel is None:
                 return
             for puzzle in await self.puzzles.get_releases():
-                if not puzzle.id.startswith(f"W{self.comp.week()}_"):
+                if puzzle.week != self.comp.week():  # Only release current week puzzles
                     continue
 
                 await channel.send(self.comp.release_message(puzzle))
@@ -48,6 +56,7 @@ class Scheduler(Cog):
 
     # ---------- reminders ----------
     def schedule_reminder(self):
+        """Matches the reminder loop to the comp config. Runs on every comp update."""
         c = self.comp
         if not c.is_setup or not c.reminder:
             self.send_reminder.cancel()
@@ -59,8 +68,9 @@ class Scheduler(Cog):
         else:
             self.send_reminder.start()
 
-    @tasks.loop(time=time(hour=17, tzinfo=TZ))
+    @tasks.loop(time=time(hour=17, tzinfo=TZ))  # Placeholder, replaced on load
     async def send_reminder(self):
+        """Reminds execs if the upcoming puzzle release has not yet been uploaded."""
         try:
             c = self.comp
             if not c.is_setup:  # Safety net
@@ -69,7 +79,7 @@ class Scheduler(Cog):
             if channel is None or c.reminder is None:
                 return
 
-            due = now() + c.reminder
+            due = now() + c.reminder  # The time the puzzle is meant to release
             week = c.week(due.date())
             options = c.schedule[DAYS[due.weekday()]]
             if not options or not 1 <= week <= c.weeks:

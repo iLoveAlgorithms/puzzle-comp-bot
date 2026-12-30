@@ -4,6 +4,7 @@ os.environ.setdefault("DISCORD_TOKEN", "test")
 os.environ.setdefault("DATABASE_URL", "postgresql://test")
 os.environ.setdefault("CHANNEL_ID", "1")
 os.environ.setdefault("REMINDER_CHANNEL", "2")
+os.environ.setdefault("EXEC_ROLE", "Exec")
 
 
 from dataclasses import replace

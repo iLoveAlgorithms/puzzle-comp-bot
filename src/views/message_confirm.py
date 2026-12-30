@@ -4,6 +4,8 @@ from .confirm import ConfirmView
 
 
 class MessageConfirm(ConfirmView):
+    """ConfirmView that previews an editable message before accepting."""
+
     def __init__(self, interaction: Interaction, text: str, default: str):
         preview = ui.TextDisplay(f"> {default}")
         self.preview = preview

@@ -1,6 +1,7 @@
 from discord import Interaction, app_commands
-from discord.ext.commands import GroupCog
+from discord.ext import commands
 
+from src.config import config
 from src.repos.puzzle import PuzzleRepo
 from src.utils.timeutil import DATE_FORMAT, get_next_date, now, time_error
 from src.views import (
@@ -13,16 +14,20 @@ from src.views import (
     TextConfirm,
 )
 
+EXEC_ROLE = config["EXEC_ROLE"]
+
 
 @app_commands.default_permissions(manage_guild=True)
 @app_commands.guild_only()
-class Admin(GroupCog):
+class Admin(commands.GroupCog):
+    """Exec-only commands for running comp and managing puzzles."""
+
     def __init__(self, bot):
         self.bot = bot
         self.comp = bot.comp
         self.puzzles = PuzzleRepo(bot.db)
 
-    @GroupCog.listener()
+    @commands.GroupCog.listener()
     async def on_ready(self):
         print("Admin ready!")
 
@@ -32,7 +37,7 @@ class Admin(GroupCog):
         name="Just put the term the competition is running in (e.g. T3)",
         start_date="Date of the first puzzle release. Must be a Monday. Format: DD/MM (e.g. 25/12)",
     )
-    # @commands.has_role(EXEC_ID)
+    @commands.has_role(EXEC_ROLE)
     async def start_comp(
         self,
         interaction: Interaction,
@@ -63,7 +68,7 @@ class Admin(GroupCog):
         if not await CompConfirm(interaction, self.comp, name, start).prompt():
             return
 
-        # Check that a different comp hadn't just begun
+        # Check another admin didn't start a different comp while confirm was open
         if not self.comp.start(name, start):
             await interaction.followup.send(content="A different comp has just begun!")
             return
@@ -75,8 +80,8 @@ class Admin(GroupCog):
         )
 
     # ---------- end comp ----------
-    @app_commands.command(name="end_comp", description="End a running comp")
-    # @commands.has_role(EXEC_ID)
+    @app_commands.command(name="end_comp", description="End a competition")
+    @commands.has_role(EXEC_ROLE)
     async def end_comp(self, interaction: Interaction):
         if not self.comp.is_setup:
             await interaction.response.send_message("No comp to end!", ephemeral=True)
@@ -88,8 +93,10 @@ class Admin(GroupCog):
         await interaction.followup.send("Comp ended.")
 
     # ---------- comp details ----------
-    @app_commands.command(name="comp_details", description="Get comp details")
-    # @commands.has_role(EXEC_ID)
+    @app_commands.command(
+        name="comp_details", description="Get admin competition details"
+    )
+    @commands.has_role(EXEC_ROLE)
     async def comp_details(self, interaction: Interaction):
         if not self.comp.is_setup:
             await interaction.response.send_message(
@@ -99,7 +106,10 @@ class Admin(GroupCog):
         await interaction.response.send_message(view=CompDetails(self.comp))
 
     # ---------- add puzzle ----------
-    @app_commands.command(name="add_puzzle", description="Add puzzle to comp")
+    @app_commands.command(
+        name="add_puzzle",
+        description="Schedule a puzzle to be released during the comp",
+    )
     @app_commands.describe(
         week="The week this puzzle is scheduled for",
         type="The type of the puzzle",
@@ -108,7 +118,7 @@ class Admin(GroupCog):
         writer="Writer of the puzzle",
         link="Optional link to an interactive version",
     )
-    # @commands.has_role(EXEC_ID)
+    @commands.has_role(EXEC_ROLE)
     async def add_puzzle(
         self,
         interaction: Interaction,
@@ -119,6 +129,11 @@ class Admin(GroupCog):
         writer: str,
         link: str | None = None,
     ):
+        """Adds a puzzle in its scheduled slot (week + type).
+
+        If the slot's release time has passed, ask for confirmation and gives an
+        option to reschedule. If not rescheduled, puzzle releases immediately.
+        """
         if error := self.comp.week_error(week):
             await interaction.response.send_message(error, ephemeral=True)
             return
@@ -160,12 +175,12 @@ class Admin(GroupCog):
 
     # ---------- delete puzzle ----------
     @app_commands.command(
-        name="delete_puzzle", description="Delete future puzzle from comp"
+        name="delete_puzzle", description="Delete a scheduled puzzle from comp"
     )
     @app_commands.describe(
         week="The week the puzzle is scheduled for", type="The type of the puzzle"
     )
-    # @commands.has_role(EXEC_ID)
+    @commands.has_role(EXEC_ROLE)
     async def delete_puzzle(
         self,
         interaction: Interaction,
@@ -190,7 +205,10 @@ class Admin(GroupCog):
         await interaction.followup.send(f"Puzzle {puzzle_id} deleted!\n")
 
     # ---------- list puzzle ----------
-    @app_commands.command(name="list_puzzles", description="Lists all puzzles in comp")
+    @app_commands.command(
+        name="list_puzzles", description="Lists all puzzles in running competition"
+    )
+    @commands.has_role(EXEC_ROLE)
     async def list_puzzles(self, interaction: Interaction):
         await interaction.response.defer()
 
@@ -207,18 +225,26 @@ class Admin(GroupCog):
 
     # ---------- reschedule puzzle ----------
     @app_commands.command(
-        name="reschedule_puzzle", description="Reschedules a puzzle release"
+        name="reschedule_puzzle",
+        description="Reschedule the release day/time of a puzzle",
     )
     @app_commands.describe(
         week="The week of the puzzle needing rescheduling",
         type="The type of the puzzle needing rescheduling",
     )
+    @commands.has_role(EXEC_ROLE)
     async def reschedule_puzzle(
         self,
         interaction: Interaction,
         week: app_commands.Range[int, 1, 52],
         type: str,
     ):
+        """Reschedules the release of unreleased puzzle by sending a modal.
+
+        Modal must be the first response, so the puzzle is checked and can't be
+        deferred until after the modal. After the modal replies use modal.interaction.
+        After confirming the new release time, offer to notify competitors.
+        """
         if error := self.comp.week_error(week):
             await interaction.response.send_message(error, ephemeral=True)
             return
@@ -237,7 +263,7 @@ class Admin(GroupCog):
             return
 
         modal = RescheduleModal(puzzle.release_time)
-        await interaction.response.send_modal(modal)
+        await interaction.response.send_modal(modal)  # Send modal as first response
         await modal.wait()
         if modal.value is None:
             return
@@ -258,6 +284,7 @@ class Admin(GroupCog):
         await self._announce_reschedule(modal.interaction, default_msg)
 
     async def _announce_reschedule(self, mi: Interaction, default: str):
+        """Offers to post a notice of reschedule to the release channel."""
         notice = MessageConfirm(mi, "Notify competitors?", default)
         if not await notice.prompt():
             return

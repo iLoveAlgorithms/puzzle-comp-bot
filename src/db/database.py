@@ -6,6 +6,8 @@ DATABASE_URL = config["DATABASE_URL"]
 
 
 class Database:
+    """Thin wrapper over psycopg connection pool."""
+
     def __init__(self, url: str = DATABASE_URL):
         self.pool = AsyncConnectionPool(conninfo=url, open=False)
 

@@ -1,3 +1,5 @@
+"""Tracks comp configurations and properties of comp."""
+
 from __future__ import annotations
 
 import copy
@@ -48,6 +50,8 @@ DEFAULTS = {
 
 
 class Status(Enum):
+    """What the current phase of the comp is. INACTIVE means no comp configured."""
+
     INACTIVE = auto()
     UPCOMING = auto()
     CONCLUDED = auto()
@@ -55,6 +59,11 @@ class Status(Enum):
 
 
 class Comp:
+    """Singleton class to hold the settings of the running comp.
+
+    Only one comp can run at a time, and the settings for the comp are stored in the JSON file.
+    """
+
     _instance: ClassVar[Comp | None] = None
 
     name: str | None
@@ -81,8 +90,8 @@ class Comp:
         "reminder",
         "reminder_channel",
         "schedule",
-        "release_message",
-        "reminder_message",
+        "release_text",
+        "reminder_text",
     )
 
     def __new__(cls) -> Self:
@@ -96,6 +105,7 @@ class Comp:
     # ---------- derived values ----------
     @property
     def status(self) -> Status:
+        """Phase of comp. Comp is CONCLUDED until end() is called."""
         if self.name is None or self.start_date is None:
             return Status.INACTIVE
         today = now().date()
@@ -127,6 +137,7 @@ class Comp:
 
     @property
     def end_date(self) -> date | None:
+        """The first day after the comp, or None if no comp. Comp is over on this date."""
         if self.start_date is None:
             return None
         return self.start_date + timedelta(weeks=self.weeks)
@@ -136,6 +147,10 @@ class Comp:
         return list(dict.fromkeys(t for ts in self.schedule.values() for t in ts))
 
     def week(self, curr: date | None = None) -> int:
+        """The week of the comp on the given date, or the current date if no input.
+
+        Returns 0 if comp hasn't started, and weeks + 1 if the comp has finished.
+        """
         if not self.is_setup:
             return 0
         curr = curr or now().date()
@@ -144,6 +159,7 @@ class Comp:
         return min((curr - self.start_date).days // 7 + 1, self.weeks + 1)
 
     def week_error(self, week: int) -> str | None:
+        """Returns the reason a puzzle can't be added to a week, or None if it can."""
         if not self.is_setup:
             return "No comp running!"
         if week > self.weeks:
@@ -158,6 +174,10 @@ class Comp:
         return datetime.combine(day, time, tzinfo=TZ)
 
     def release_datetime(self, week: int, puzzle_type: str) -> datetime | None:
+        """The datetime of a puzzle release given its week and type.
+
+        Returns None if the type is unknown in the schedule.
+        """
         if self.start_date is None:
             return None
         for day, types in self.schedule.items():
@@ -166,6 +186,10 @@ class Comp:
         return None
 
     def release_message(self, puzzle) -> str:
+        """Fill in the release template. Unknown placeholders are left as typed.
+
+        {link} becomes a full line when puzzle has a link, otherwise nothing.
+        """
         link = f"💻 Interactive version:\n<{puzzle.link}>\n" if puzzle.link else ""
         values = {
             "week": puzzle.week,
@@ -179,18 +203,23 @@ class Comp:
             r"\{(\w+)\}", lambda m: str(values.get(m[1], m[0])), self.release_text
         )
 
-    def reminder_message(self, due) -> str:
+    def reminder_message(self, due: datetime) -> str:
+        """Fill in the reminder template for the puzzle releasing at `due`."""
         values = {
             "week": self.week(due.date()),
             "day": DAYS[due.weekday()],
-            "hours": self.reminder.total_seconds() // 3600,
+            "hours": int(self.reminder.total_seconds() // 3600),
         }
         return re.sub(
-            r"\{(\w+)\}", lambda m: str(values.get(m[1], m[0])), self.release_text
+            r"\{(\w+)\}", lambda m: str(values.get(m[1], m[0])), self.reminder_text
         )
 
     # ---------- update  ----------
     def update(self, **changes: Any) -> None:
+        """Set comp fields, then save it to disk and notify observers of comp.
+
+        A failed observer is logged and skipped, but the comp is still updated.
+        """
         invalid = set(changes) - set(self._FIELDS)
         if invalid:
             raise AttributeError(f"invalid fields: {', '.join(sorted(invalid))}")
@@ -204,6 +233,7 @@ class Comp:
                 traceback.print_exc()
 
     def subscribe(self, fn: Callable[[], None]) -> None:
+        """Add observer to update() that calls fn()."""
         self._listeners.append(fn)
 
     def unsubscribe(self, fn: Callable[[], None]) -> None:
@@ -211,12 +241,14 @@ class Comp:
             self._listeners.remove(fn)
 
     def start(self, name: str, start_date: date) -> bool:
+        """Start a comp. Returns False if one already exists."""
         if self.is_setup:
             return False
         self.update(name=name, start_date=start_date)
         return True
 
     def end(self) -> bool:
+        """End the comp. Returns False if there isn't one."""
         if not self.is_setup:
             return False
         self.update(name=None, start_date=None)
