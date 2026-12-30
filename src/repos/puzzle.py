@@ -8,6 +8,8 @@ from src.db import Database
 
 @dataclass
 class Puzzle:
+    """A puzzle that has been added to the comp. The id is 'W{week}_{type}'."""
+
     id: str
     url: str
     answer: str
@@ -26,6 +28,8 @@ class Puzzle:
 
 
 class PuzzleRepo:
+    """Postgres queries for puzzles."""
+
     def __init__(self, db: Database):
         self.db = db
 
@@ -38,6 +42,7 @@ class PuzzleRepo:
         link: str | None,
         release_time: datetime,
     ) -> bool:
+        """Insert a puzzle. Returns False if the id already exists."""
         try:
             await self.db.execute(
                 """
@@ -77,6 +82,7 @@ class PuzzleRepo:
         return [Puzzle(*r) for r in rows]
 
     async def get_releases(self) -> list[Puzzle]:
+        """Get unreleased puzzles whose release time has passed."""
         rows = await self.db.records(
             """
             SELECT puzzle_id, image_url, answer, writer, link, release_time, released
@@ -88,6 +94,7 @@ class PuzzleRepo:
         return [Puzzle(*r) for r in rows]
 
     async def mark_released(self, puzzle_id: str):
+        """Flag a puzzle as released and stamp release_time with the actual release time."""
         await self.db.execute(
             """
             UPDATE Puzzles
@@ -99,6 +106,7 @@ class PuzzleRepo:
         )
 
     async def update_release(self, puzzle_id: str, release_time: datetime):
+        """Reschedule the release_time for a puzzle."""
         await self.db.execute(
             """
             UPDATE Puzzles

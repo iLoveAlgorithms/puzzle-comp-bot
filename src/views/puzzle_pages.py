@@ -8,6 +8,8 @@ from .pagination import PaginationView
 
 
 class PuzzlePagesView(PaginationView):
+    """Pages for all puzzles uploaded to comp. One page for each week."""
+
     def __init__(
         self,
         interaction: Interaction,

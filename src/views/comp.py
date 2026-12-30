@@ -40,6 +40,8 @@ def comp_items(
 
 
 class CompConfirm(ConfirmView):
+    """ConfirmView for checking if the comp config is correct."""
+
     def __init__(
         self,
         interaction: Interaction,
@@ -53,6 +55,8 @@ class CompConfirm(ConfirmView):
 
 
 class CompDetails(ui.LayoutView):
+    """Lists the details of the comp."""
+
     def __init__(self, comp: Comp):
         super().__init__()
         self.add_item(

@@ -1,3 +1,9 @@
+"""Get required environment variables from .env.
+
+Values are read from os.environ[...], so if one is missing, a KeyError is raised.
+Real environment variables take priority over .env.
+"""
+
 import os
 
 from dotenv import load_dotenv

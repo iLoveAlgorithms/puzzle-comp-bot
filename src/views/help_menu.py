@@ -3,6 +3,8 @@ from discord.ui import Container, LayoutView, Separator, TextDisplay
 
 
 class HelpMenu(LayoutView):
+    """Formats a list of commands into sections."""
+
     def __init__(self, paragraphs: list[tuple[str | None, list[str]]]):
         super().__init__()
         items = []

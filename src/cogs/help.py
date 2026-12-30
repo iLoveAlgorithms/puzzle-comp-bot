@@ -26,7 +26,7 @@ ADMIN = [
     ),
 ]
 GROUPS = [
-    ("No other commands yet!", ["nothing"]),
+    ("❓ Help", ["help", "credits"]),
     # ("🧩 Puzzle Commands", ["get"]),
     # ("🕵️ Player Commands", ["nickname"]),
     # ("📖 Leaderboard Commands", ["leaderboard"]),
@@ -35,6 +35,8 @@ GROUPS = [
 
 
 class Help(Cog):
+    """Commands to help users use the bot."""
+
     def __init__(self, bot):
         self.bot = bot
 
@@ -44,6 +46,7 @@ class Help(Cog):
 
     @app_commands.command(name="help", description="Get a list of bot commands")
     async def help(self, interaction: Interaction):
+        """Lists commands user can use as clickable mentions. Execs see admin commands."""
         await interaction.response.defer()
 
         ids = {c.name: c.id for c in await self.bot.tree.fetch_commands()}
@@ -52,12 +55,12 @@ class Help(Cog):
         }
 
         def line(name: str) -> str:
-            cmd_id = ids.get(name.split()[0])
+            cmd_id = ids.get(name.split()[0])  # Subcommand ID has same ID as parent
             clickable = f"</{name}:{cmd_id}>" if cmd_id else f"/{name}"
             return f"{clickable} - {descriptions.get(name, '')}"
 
-        exec = any(role.name == EXEC_ROLE for role in interaction.user.roles)
-        groups = (ADMIN if exec else []) + GROUPS
+        is_exec = any(role.name == EXEC_ROLE for role in interaction.user.roles)
+        groups = (ADMIN if is_exec else []) + GROUPS
 
         view = HelpMenu(
             [(title, "\n".join(line(n) for n in names)) for title, names in groups]
@@ -75,8 +78,7 @@ class Help(Cog):
         )
         footer = (
             "-# This bot was built by @tinytimtam "
-            "(github: [iLoveAlgorithms](https://github.com/iLoveAlgorithms/)) · "
-            "Please dm me about issues/queries/anything!"
+            "(github: [iLoveAlgorithms](https://github.com/iLoveAlgorithms/))"
         )
         await interaction.response.send_message(
             view=HelpMenu([(title, credits), (None, footer)])

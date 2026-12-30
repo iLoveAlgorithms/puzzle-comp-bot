@@ -9,6 +9,8 @@ from .confirm import ConfirmView
 
 
 class RescheduleModal(ui.Modal, title="Reschedule puzzle"):
+    """Asks for a day and time. Access picked time in .value or None if invalid."""
+
     def __init__(self, original: datetime):
         original = original.astimezone(TZ)
         super().__init__(timeout=300)
@@ -45,6 +47,11 @@ class RescheduleModal(ui.Modal, title="Reschedule puzzle"):
 
 
 class RescheduleConfirm(ConfirmView):
+    """ConfirmView with an edit button that checks release time.
+
+    Past time will release immediately.
+    """
+
     def __init__(
         self,
         interaction: Interaction,

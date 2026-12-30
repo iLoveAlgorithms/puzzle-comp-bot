@@ -3,6 +3,8 @@ from discord import Colour, Interaction, ui
 
 
 class ConfirmView(ui.LayoutView):
+    """Yes/No prompt. `await view.prompt()` gives True, False or None on timeout."""
+
     def __init__(
         self,
         interaction: Interaction,
@@ -74,5 +76,7 @@ class ConfirmView(ui.LayoutView):
 
 
 class TextConfirm(ConfirmView):
+    """ConfirmView for a plain-text question."""
+
     def __init__(self, interaction: Interaction, text: str, *, timeout: float = 120):
         super().__init__(interaction, ui.TextDisplay(f"## {text}"), timeout=timeout)

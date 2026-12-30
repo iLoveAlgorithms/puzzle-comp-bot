@@ -3,6 +3,8 @@ from discord import Colour, Interaction, ui
 
 
 class PaginationView(ui.LayoutView):
+    """Paged text with navigation buttons, including a jump button."""
+
     def __init__(
         self,
         interaction: Interaction,
