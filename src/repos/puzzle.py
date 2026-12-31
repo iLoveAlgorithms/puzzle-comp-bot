@@ -71,12 +71,24 @@ class PuzzleRepo:
         )
         return Puzzle(*row) if row else None
 
+    async def get_most_recent_puzzle(self) -> Puzzle | None:
+        row = await self.db.record(
+            """
+            SELECT puzzle_id, image_url, answer, writer, link, release_time, released
+            FROM Puzzles
+            WHERE released = TRUE
+            ORDER BY release_time DESC
+            LIMIT 1
+            """
+        )
+        return Puzzle(*row) if row else None
+
     async def get_puzzles(self) -> list[Puzzle]:
         rows = await self.db.records(
             """
             SELECT puzzle_id, image_url, answer, writer, link, release_time, released
             FROM Puzzles
-            ORDER by release_time
+            ORDER BY release_time
             """
         )
         return [Puzzle(*r) for r in rows]
@@ -88,7 +100,7 @@ class PuzzleRepo:
             SELECT puzzle_id, image_url, answer, writer, link, release_time, released
             FROM Puzzles
             WHERE released = FALSE AND release_time <= NOW()
-            ORDER by release_time
+            ORDER BY release_time
             """
         )
         return [Puzzle(*r) for r in rows]

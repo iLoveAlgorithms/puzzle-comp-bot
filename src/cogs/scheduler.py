@@ -4,7 +4,7 @@ from datetime import datetime, time
 from discord.ext import tasks
 from discord.ext.commands import Cog
 
-from src.repos.puzzle import PuzzleRepo
+from src.repos import PuzzleRepo
 from src.utils.timeutil import DAYS, TZ, now
 
 

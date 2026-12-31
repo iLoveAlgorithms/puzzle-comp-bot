@@ -17,8 +17,10 @@ CREATE TABLE IF NOT EXISTS Puzzles (
 
 -- TODO: FIX
 CREATE TABLE IF NOT EXISTS Submissions (
-    player_id VARCHAR(255) NOT NULL UNIQUE,
-    puzzle_id VARCHAR(255) NOT NULL UNIQUE,
+    player_id VARCHAR(255) NOT NULL,
+    puzzle_id VARCHAR(255) NOT NULL,
+    guess VARCHAR(255) NOT NULL,
+    accepted BOOLEAN NOT NULL,
     submission_time TIMESTAMPTZ NOT NULL,
     FOREIGN KEY (player_id) REFERENCES Players(player_id),
     FOREIGN KEY (puzzle_id) REFERENCES Puzzles(puzzle_id)

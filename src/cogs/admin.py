@@ -2,7 +2,8 @@ from discord import Interaction, app_commands
 from discord.ext import commands
 
 from src.config import config
-from src.repos.puzzle import PuzzleRepo
+from src.repos import PuzzleRepo
+from src.utils.autocomplete import type_autocomplete
 from src.utils.timeutil import DATE_FORMAT, get_next_date, now, time_error
 from src.views import (
     CompConfirm,
@@ -118,6 +119,7 @@ class Admin(commands.GroupCog):
         writer="Writer of the puzzle",
         link="Optional link to an interactive version",
     )
+    @app_commands.autocomplete(type=type_autocomplete)
     @commands.has_role(EXEC_ROLE)
     async def add_puzzle(
         self,
@@ -163,7 +165,7 @@ class Admin(commands.GroupCog):
             release_time = max(confirm.value, now())
 
         if not await self.puzzles.add_puzzle(
-            puzzle_id, image, answer, writer, link, release_time
+            puzzle_id, image, answer.lower(), writer, link, release_time
         ):
             await interaction.followup.send(f"Week {week} {type} already exists!")
             return
@@ -180,6 +182,7 @@ class Admin(commands.GroupCog):
     @app_commands.describe(
         week="The week the puzzle is scheduled for", type="The type of the puzzle"
     )
+    @app_commands.autocomplete(type=type_autocomplete)
     @commands.has_role(EXEC_ROLE)
     async def delete_puzzle(
         self,
@@ -232,6 +235,7 @@ class Admin(commands.GroupCog):
         week="The week of the puzzle needing rescheduling",
         type="The type of the puzzle needing rescheduling",
     )
+    @app_commands.autocomplete(type=type_autocomplete)
     @commands.has_role(EXEC_ROLE)
     async def reschedule_puzzle(
         self,
@@ -295,20 +299,6 @@ class Admin(commands.GroupCog):
             return
         await channel.send(notice.text)
         await mi.followup.send(content="Notice of reschedule sent!")
-
-    # ---------- autocomplete ----------
-    async def type_autocomplete(
-        self, _i: Interaction, current: str
-    ) -> list[app_commands.Choice[str]]:
-        return [
-            app_commands.Choice(name=t, value=t)
-            for t in self.comp.puzzle_types
-            if current.lower() in t.lower()
-        ][:25]
-
-    add_puzzle.autocomplete("type")(type_autocomplete)
-    delete_puzzle.autocomplete("type")(type_autocomplete)
-    reschedule_puzzle.autocomplete("type")(type_autocomplete)
 
 
 async def setup(bot):
